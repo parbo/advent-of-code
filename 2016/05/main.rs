@@ -48,8 +48,8 @@ fn find_pw2(id: &str) -> String {
             // println!("{:?}", hash);
             let pos = hash.chars().nth(5).unwrap();
             let val = hash.chars().nth(6).unwrap();
-            if let Some(pos) = pos.to_digit(10) {
-                if pos < 8 {
+            if let Some(pos) = pos.to_digit(10)
+                && pos < 8 {
                     let v = pw[pos as usize];
                     if v.is_none() {
                         pw[pos as usize] = Some(val);
@@ -57,7 +57,6 @@ fn find_pw2(id: &str) -> String {
                         found += 1;
                     }
                 }
-            }
         }
         if found == 8 {
             break;

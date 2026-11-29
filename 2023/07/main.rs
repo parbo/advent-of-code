@@ -57,7 +57,7 @@ fn get_type(cards: &str, rules: Rules) -> HandType {
                 *counts.entry(c).or_default() += 1;
             }
             let mut counts = counts.into_iter().collect::<Vec<_>>();
-            counts.sort_by(|a, b| b.1.cmp(&a.1));
+            counts.sort_by_key(|a| std::cmp::Reverse(a.1));
             if counts[0].1 == 5 {
                 HandType::FiveOfAKind
             } else if counts[0].1 == 4 {

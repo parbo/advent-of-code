@@ -27,15 +27,14 @@ fn read_nodes(i: i64, numbers: &Vec<i64>) -> (i64, Vec<Node>) {
     for z in x..(x+num_metadata) {
         metadata.push(numbers[z as usize]);
     }
-    nodes.push(Node {id: i, children: children, metadata: metadata});
-    return (x+num_metadata, nodes);
+    nodes.push(Node {id: i, children, metadata});
+    (x+num_metadata, nodes)
 }
 
 fn find_value(id: i64, nodes: &Vec<Node>) -> i64 {
     let node = nodes.iter().find(|n| n.id == id).unwrap();
-    if node.children.len() == 0 {
-        let v = node.metadata.iter().sum();
-        return v;
+    if node.children.is_empty() {
+        node.metadata.iter().sum()
     } else {
         let mut s = 0;
         for m in &node.metadata {
@@ -44,7 +43,7 @@ fn find_value(id: i64, nodes: &Vec<Node>) -> i64 {
                 s += find_value(node.children[ix], nodes);
             }
         }
-        return s;
+        s
     }
 }
 
@@ -52,10 +51,10 @@ fn solve(path: &Path) -> i64 {
     let mut input = File::open(path).unwrap();
     let mut buffer = String::new();
     input.read_to_string(&mut buffer).unwrap();
-    let numbers : Vec<i64> = buffer.split(|c| c == ' ').map(|s| s.trim()).map(|v| v.parse::<i64>().unwrap()).collect();
+    let numbers : Vec<i64> = buffer.split(' ').map(|s| s.trim()).map(|v| v.parse::<i64>().unwrap()).collect();
 
     let (_, nodes) = read_nodes(0, &numbers);
-    return find_value(0, &nodes);
+    find_value(0, &nodes)
 }
 
 fn main() {

@@ -151,7 +151,7 @@ fn part2(data: &Parsed) -> i64 {
     let start = get_ix(start);
     let goal = get_ix(goal);
     let r = find_all_g(&edges, start, goal);
-    r.into_iter().max().unwrap() as i64
+    r.into_iter().max().unwrap()
 }
 
 fn parse(lines: &[String]) -> Parsed {

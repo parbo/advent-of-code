@@ -11,10 +11,7 @@ fn is_valid(p: &HashMap<String, String>) -> bool {
 }
 
 fn is_valid_details(p: &HashMap<String, String>) -> bool {
-    let between = |s: &str, least, most| {
-        s.parse::<usize>()
-            .is_ok_and(|v| v >= least && v <= most)
-    };
+    let between = |s: &str, least, most| s.parse::<usize>().is_ok_and(|v| v >= least && v <= most);
     is_valid(p)
         && p.iter().all(|(k, v)| match k.as_str() {
             "byr" => between(v, 1920, 2002),
@@ -101,7 +98,7 @@ mod tests {
         .collect();
 
         for passport in parse(&invalid) {
-            assert_eq!(is_valid_details(&passport), false, "error: {:?}", passport);
+            assert!(!is_valid_details(&passport), "error: {:?}", passport);
         }
 
         let valid: Vec<_> = vec![
@@ -123,7 +120,7 @@ mod tests {
         .collect();
 
         for passport in parse(&valid) {
-            assert_eq!(is_valid_details(&passport), true, "error: {:?}", passport);
+            assert!(is_valid_details(&passport), "error: {:?}", passport);
         }
     }
 }

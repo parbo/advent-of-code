@@ -90,9 +90,9 @@ mod tests {
 
     #[test]
     fn test_part1() {
-        assert_eq!(part2(&parse(&vec!["R2, L3".into()])), 5);
-        assert_eq!(part2(&parse(&vec!["R2, R2, R2".into()])), 2);
-        assert_eq!(part2(&parse(&vec!["R5, L5, R5, R3".into()])), 12);
+        assert_eq!(part2(&parse(&["R2, L3".into()])), 5);
+        assert_eq!(part2(&parse(&["R2, R2, R2".into()])), 2);
+        assert_eq!(part2(&parse(&["R5, L5, R5, R3".into()])), 12);
     }
 
     #[test]

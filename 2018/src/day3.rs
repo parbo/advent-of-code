@@ -87,16 +87,12 @@ fn solve_pt1(claims: &[Claim]) -> Result<i64, Box<dyn Error>> {
 
 #[aoc(day3, part2)]
 fn solve_pt2(claims: &[Claim]) -> i64 {
-    for a in 0..claims.len() {
-        let claim_a = &claims[a];
+    for (a, claim_a) in claims.iter().enumerate() {
         let mut overlap = false;
-        for b in 0..claims.len() {
-            if a != b {
-                let claim_b = &claims[b];
-                if claim_a.overlap(claim_b) {
-                    overlap = true;
-                    break;
-                }
+        for (b, claim_b) in claims.iter().enumerate() {
+            if a != b && claim_a.overlap(claim_b) {
+                overlap = true;
+                break;
             }
         }
         if !overlap {

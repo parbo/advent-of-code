@@ -333,10 +333,7 @@ where
 
     fn next(&mut self) -> Option<char> {
         while self.head == 0 {
-            match self.tail.next() {
-                Some(w) => self.head = w,
-                None => return None,
-            }
+            self.head = self.tail.next()?;
             self.head_offset += 64;
         }
 

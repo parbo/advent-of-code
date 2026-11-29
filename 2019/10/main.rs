@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn test_part1_2() {
-        let m = parse(&vec![
+        let m = parse(&[
             "......#.#.".to_string(),
             "#..#.#....".to_string(),
             "..#######.".to_string(),
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn test_part1_3() {
-        let m = parse(&vec![
+        let m = parse(&[
             "#.#...#.#.".to_string(),
             ".###....#.".to_string(),
             ".#....#...".to_string(),

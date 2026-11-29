@@ -8,13 +8,12 @@ fn solve(players: i64, marbles: i64) -> i64 {
     let mut circle = LinkedList::new();
     circle.push_front(0);
     let mut cursor = circle.cursor();
-    let mut scores = vec![];
-    scores.resize(players as usize, 0);
+    let mut scores = vec![0; players as usize];
     let mut max_score = 0;
     for marble in 1..(marbles+1) {
         if marble % 23 == 0 {
             for _ in 0..7 {
-                if let None = cursor.prev() {
+                if cursor.prev().is_none() {
                     cursor.prev();
                 }
             }
@@ -23,14 +22,14 @@ fn solve(players: i64, marbles: i64) -> i64 {
             max_score = max(*score, max_score);
         } else {
             for _ in 0..2 {
-                if let None = cursor.next() {
+                if cursor.next().is_none() {
                     cursor.next();
                 }
             }
             cursor.insert(marble);
         }
     }
-    return max_score;
+    max_score
 }
 
 fn main() {

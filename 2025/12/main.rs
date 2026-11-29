@@ -5,7 +5,7 @@ use std::{
     iter::*,
 };
 
-use aoc::{FxHashMap, FxHashSet, Grid, GridDrawer, Point};
+use aoc::{FxHashSet, Grid, GridDrawer, Point};
 
 type Shape = Vec<Vec<char>>;
 type SGrid = BTreeMap<Point, char>;

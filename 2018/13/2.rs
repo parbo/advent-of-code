@@ -42,7 +42,7 @@ impl CartGrid {
         m.insert('v', '|');
         m.insert('^', '|');
         for (row, line) in lines.iter().enumerate() {
-            let row_cars : Vec<Car>= line.chars().enumerate().filter(|(_, c)| ['<', '>', 'v', '^'].contains(&c)).map(|(col, c)| Car {dir: c, pos: (col, row), next_turn: Turn::Left }).collect();
+            let row_cars : Vec<Car>= line.chars().enumerate().filter(|(_, c)| ['<', '>', 'v', '^'].contains(c)).map(|(col, c)| Car {dir: c, pos: (col, row), next_turn: Turn::Left }).collect();
             cars.extend(row_cars);
             let v : Vec<char> = line.chars().map(|c| *m.get(&c).unwrap_or(&c)).collect();
             max_w = std::cmp::max(v.len(), max_w);
@@ -67,7 +67,7 @@ impl CartGrid {
         }
         window.scrollok(true);
         window.timeout(20);
-        CartGrid { cars: cars, grid: grid, window: window, xoffs: 0, yoffs: 0 }
+        CartGrid { cars, grid, window, xoffs: 0, yoffs: 0 }
     }
 
     fn draw_cars(&self) {
@@ -135,10 +135,10 @@ impl CartGrid {
     }
 
     fn tick(&mut self) {
-        self.cars.sort_by(|a, b| a.pos.cmp(&b.pos));
+        self.cars.sort_by_key(|a| a.pos);
         let mut i = 0;
         loop {
-            if self.cars.len() == 0 {
+            if self.cars.is_empty() {
                 break;
             }
             {
@@ -199,24 +199,21 @@ impl CartGrid {
                     }
                 }
             }
-            match self.is_crash() {
-                Some(pos) => {
-                    let last = std::cmp::max(pos.0, pos.1);
-                    let first = std::cmp::min(pos.0, pos.1);
-                    assert!(first == i || last == i);
-                    self.cars.remove(last);
-                    self.cars.remove(first);
-                    // move back the loop pos on crash
-                    let mut count = 0;
-                    if first <= i {
-                        count += 1;
-                    }
-                    if last <= i {
-                        count += 1;
-                    }
-                    i -= std::cmp::min(count, i);
+            if let Some(pos) = self.is_crash() {
+                let last = std::cmp::max(pos.0, pos.1);
+                let first = std::cmp::min(pos.0, pos.1);
+                assert!(first == i || last == i);
+                self.cars.remove(last);
+                self.cars.remove(first);
+                // move back the loop pos on crash
+                let mut count = 0;
+                if first <= i {
+                    count += 1;
                 }
-                _ => {}
+                if last <= i {
+                    count += 1;
+                }
+                i -= std::cmp::min(count, i);
             }
             i += 1;
             if i >= self.cars.len() {
@@ -233,7 +230,7 @@ impl CartGrid {
                 }
             }
         }
-        return None;
+        None
     }
 
     fn cars(&self) -> &[Car] {
@@ -244,7 +241,7 @@ impl CartGrid {
 fn solve(path: &Path) -> (usize, usize) {
     let input = File::open(path).unwrap();
     let buffered = BufReader::new(input);
-    let lines : Vec<String> = buffered.lines().filter_map(Result::ok).collect();
+    let lines : Vec<String> = buffered.lines().map_while(Result::ok).collect();
     let mut cart_grid = CartGrid::new(&lines);
     loop {
         cart_grid.draw();

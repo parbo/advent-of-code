@@ -21,7 +21,7 @@ fn solve_pt1(lines: &[String]) -> i64 {
         }
         let mut has_2 = false;
         let mut has_3 = false;
-        for (_, c) in counts.iter() {
+        for c in counts.values() {
             if has_2 && has_3 {
                 break;
             }
@@ -69,10 +69,8 @@ impl Error for AdventError {
 
 #[aoc(day2, part2)]
 fn solve_pt2(lines: &[String]) -> Result<String, Box<dyn Error>> {
-    for a in 0..lines.len() {
-        let line_a = &lines[a];
-        for b in 1..lines.len() {
-            let line_b = &lines[b];
+    for line_a in lines {
+        for line_b in lines.iter().skip(1) {
             // Let's assume ascii
             let different = line_a
                 .bytes()

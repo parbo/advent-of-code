@@ -8,12 +8,12 @@ fn parse(input: &str) -> Vec<i64> {
 }
 
 #[aoc(day1, part1)]
-fn solve_pt1(input: &Vec<i64>) -> i64 {
+fn solve_pt1(input: &[i64]) -> i64 {
     input.iter().sum()
 }
 
 #[aoc(day1, part2)]
-fn solve_pt2(input: &Vec<i64>) -> i64 {
+fn solve_pt2(input: &[i64]) -> i64 {
     let mut frequency: i64 = 0;
     let mut frequencies: HashSet<i64> = HashSet::new();
     loop {

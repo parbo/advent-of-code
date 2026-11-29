@@ -2,8 +2,7 @@ use std::collections::HashMap;
 use std::env;
 
 fn solve(players: i64, marbles: i64) -> i64 {
-    let mut circle = vec![];
-    circle.reserve(marbles as usize);
+    let mut circle = Vec::with_capacity(marbles as usize);
     circle.push(0);
     let mut player = 1;
     let mut pos : i64 = 0;
@@ -23,7 +22,7 @@ fn solve(players: i64, marbles: i64) -> i64 {
         }
         player = (player + 1) % players;
     }
-    return *score.iter().map(|a| a.1).max().unwrap();
+    *score.iter().map(|a| a.1).max().unwrap()
 }
 
 fn main() {

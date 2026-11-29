@@ -16,7 +16,7 @@ fn main() {
             intcode::parse_intcode(
                 &buffered
                     .lines()
-                    .filter_map(Result::ok)
+                    .map_while(Result::ok)
                     .map(|x| x.trim().to_string())
                     .collect::<Vec<_>>(),
             ),

@@ -69,21 +69,16 @@ fn add_level(g: &mut HashMap<(i64, i64, i64), char>, level: i64) {
     }
 }
 
-#[allow(clippy::needless_range_loop)]
 fn solve(grid: &Parsed, it: i64) -> i64 {
     let mut g = HashMap::new();
-    let mut yy = -2;
-    for y in 0..5 {
-        let mut xx = -2;
-        for x in 0..5 {
+    for (yy, row) in (-2..).zip(grid.iter().take(5)) {
+        for (xx, &cell) in (-2..).zip(row.iter().take(5)) {
             if xx == 0 && yy == 0 {
                 g.insert((0, xx, yy), '?');
             } else {
-                g.insert((0, xx, yy), grid[y][x]);
+                g.insert((0, xx, yy), cell);
             }
-            xx += 1;
         }
-        yy += 1;
     }
     let mut mins = 0;
     add_level(&mut g, 1);

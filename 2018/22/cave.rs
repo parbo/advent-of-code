@@ -77,11 +77,11 @@ fn allowed(t: i64, e: Equipment) -> bool {
         }
         _ => panic!(),
     }
-    return true;
+    true
 }
 
 fn manhattan(a: (i64, i64), b: (i64, i64)) -> i64 {
-    ((a.0 - b.0).abs() + (a.1 - b.1).abs())
+    (a.0 - b.0).abs() + (a.1 - b.1).abs()
 }
 
 struct Cave {
@@ -97,10 +97,10 @@ impl Cave {
         let stride = 2 * std::cmp::max(target.0, target.1);
         memo.resize((stride * stride) as usize, -1);
         Cave {
-            memo: memo,
+            memo,
             memo_stride: stride,
-            depth: depth,
-            target: target,
+            depth,
+            target,
         }
     }
 
@@ -256,7 +256,7 @@ fn draw(cave: &mut Cave, path: &Vec<CavePos>, target: (i64, i64)) {
     println!("saving image");
     let name = format!("{}_{}_{}.ppm", cave.depth, cave.target.0, cave.target.1);
     let path = Path::new(&name);
-    let mut file = File::create(&path).unwrap();
+    let mut file = File::create(path).unwrap();
     let w = max_x + 1;
     let h = max_y + 1;
     let header = format!("P6 {} {} 255\n", w, h);
@@ -271,7 +271,7 @@ fn draw(cave: &mut Cave, path: &Vec<CavePos>, target: (i64, i64)) {
                 data.push(0xff);
                 data.push(0xff);
                 data.push(0xff);
-            } else if (x as i64, y as i64) == target {
+            } else if (x, y) == target {
                 print!("T");
                 data.push(0xff);
                 data.push(0xff);
@@ -329,9 +329,9 @@ fn draw(cave: &mut Cave, path: &Vec<CavePos>, target: (i64, i64)) {
                 data.push(0);
             }
         }
-        println!("");
+        println!();
     }
-    file.write(&data).unwrap();
+    file.write_all(&data).unwrap();
 }
 
 fn solve(depth: i64, target: (i64, i64)) {

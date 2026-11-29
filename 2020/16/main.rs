@@ -98,10 +98,10 @@ fn find_rules(input: &Parsed) -> Vec<Rule> {
         valid_rules.push((i, vr));
     }
     // Sort by most constrained
-    valid_rules.sort_by(|a, b| a.1.len().cmp(&b.1.len()));
+    valid_rules.sort_by_key(|a| a.1.len());
     let mut r = dfs(&valid_rules, 0, ticket.len(), &[]);
     // Then sort it back to ordered again and remove the indices
-    r.sort_by(|a, b| a.0.cmp(&b.0));
+    r.sort_by_key(|a| a.0);
     r.into_iter().map(|(_, x)| x).collect()
 }
 

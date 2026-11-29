@@ -137,7 +137,7 @@ impl Map {
             }
 
             // Important as we may have already found a better way
-            if cost > *self.dist.entry(position).or_insert(std::usize::MAX) {
+            if cost > *self.dist.entry(position).or_insert(usize::MAX) {
                 continue;
             }
 
@@ -148,7 +148,7 @@ impl Map {
             for neighbour_position in &neighbours {
                 let next = State { cost: cost + 1, position: *neighbour_position };
 
-                let d = *self.dist.entry(next.position).or_insert(std::usize::MAX);
+                let d = *self.dist.entry(next.position).or_insert(usize::MAX);
 
                 // If so, add it to the frontier and continue
                 if next.cost < d {
@@ -246,10 +246,10 @@ impl Map {
             let mut fighter = self.fighter(*id);
             // Do i have an enemy in range?
             let mut enemies_to_fight = self.enemies_in_range(fighter);
-            if enemies_to_fight.len() == 0 {
+            if enemies_to_fight.is_empty() {
                 // Find my enemies
                 let enemies = self.enemies(fighter);
-                if enemies.len() == 0 {
+                if enemies.is_empty() {
                     // Combat is over
                     return (true, elf_died);
                 }
@@ -276,7 +276,7 @@ impl Map {
                     }
                 }
                 self.map[fighter.0][fighter.1] = f;
-                if all_steps.len() > 0 {
+                if !all_steps.is_empty() {
                     // Sort the paths by:
                     //  path length
                     //  goal reading order
@@ -304,7 +304,7 @@ impl Map {
                         panic!();
                     }
                 }
-                if close_enemies.len() > 0 {
+                if !close_enemies.is_empty() {
                     close_enemies.sort();
                     let enemy = close_enemies[0].1;
                     let (y, x) = fighter;
@@ -337,7 +337,7 @@ impl Map {
         for _ in 0..self.map[0].len() {
             print!("-");
         }
-        println!("");
+        println!();
         for row in &self.map {
             let mut entities : Vec<Entity> = vec![];
             for col in row {
@@ -354,25 +354,22 @@ impl Map {
                 };
                 print!("{}", s);
             }
-            if entities.len() > 0 {
+            if !entities.is_empty() {
                 for e in entities {
-                    match e {
-                        Entity::Being(b) => {
-                            match b.kind {
-                                FighterKind::Elf => {
-                                    print!(" E({})", b.hp)
-                                },
-                                FighterKind::Goblin => {
-                                    print!(" G({})", b.hp)
-                                }
+                    if let Entity::Being(b) = e {
+                        match b.kind {
+                            FighterKind::Elf => {
+                                print!(" E({})", b.hp)
+                            },
+                            FighterKind::Goblin => {
+                                print!(" G({})", b.hp)
                             }
-                        },
-                        _ => {}
+                        }
                     }
                 }
-                println!("");
+                println!();
             } else {
-                println!("");
+                println!();
             }
         }
     }
@@ -393,7 +390,7 @@ impl Map {
 fn solve(path: &Path) {
     let input = File::open(path).unwrap();
     let buffered = BufReader::new(input);
-    let lines : Vec<String> = buffered.lines().filter_map(Result::ok).collect();
+    let lines : Vec<String> = buffered.lines().map_while(Result::ok).collect();
     let mut grid = vec![];
     let mut max_w = 0;
     for line in lines {

@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn test_part1() {
-        let mut bingo = parse(&vec![
+        let bingo = parse(&vec![
             "7,4,9,5,11,17,23,2,0,14,21,24,10,16,13,6,15,25,12,22,18,20,8,19,3,26,1".into(),
             "".into(),
             "22 13 17 11  0".into(),
@@ -204,12 +204,12 @@ mod tests {
             "22 11 13  6  5".into(),
             " 2  0 12  3  7".into(),
         ]);
-        assert_eq!(part1(&mut bingo), 4512);
+        assert_eq!(part1(&bingo), 4512);
     }
 
     #[test]
     fn test_part2() {
-        let mut bingo = parse(&vec![
+        let bingo = parse(&vec![
             "7,4,9,5,11,17,23,2,0,14,21,24,10,16,13,6,15,25,12,22,18,20,8,19,3,26,1".into(),
             "".into(),
             "22 13 17 11  0".into(),
@@ -230,6 +230,6 @@ mod tests {
             "22 11 13  6  5".into(),
             " 2  0 12  3  7".into(),
         ]);
-        assert_eq!(part2(&mut bingo), 1924);
+        assert_eq!(part2(&bingo), 1924);
     }
 }

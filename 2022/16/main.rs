@@ -263,7 +263,7 @@ fn parse(lines: &[String]) -> Parsed {
         })
         .collect();
     // Scan must be indexable by name
-    scan.sort_by(|a, b| a.name.cmp(&b.name));
+    scan.sort_by_key(|a| a.name);
     for (i, v) in scan.iter().enumerate() {
         assert_eq!(i as u8, v.name);
     }

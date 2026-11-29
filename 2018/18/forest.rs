@@ -9,7 +9,7 @@ use std::iter::*;
 use std::path::Path;
 use pancurses::*;
 
-fn draw(grid: &Vec<Vec<char>>, window: &Window, yoffs: i32, xoffs: i32) {
+fn draw(grid: &[Vec<char>], window: &Window, yoffs: i32, xoffs: i32) {
     window.clear();
     for (y, row) in grid.iter().enumerate() {
         for (x, col) in row.iter().enumerate() {
@@ -21,10 +21,8 @@ fn draw(grid: &Vec<Vec<char>>, window: &Window, yoffs: i32, xoffs: i32) {
 fn solve(path: &Path) {
     let input = File::open(path).unwrap();
     let buffered = BufReader::new(input);
-    let lines : Vec<String> = buffered.lines().filter_map(Result::ok).collect();
-    let mut grids = vec![];
-    grids.push(vec![]);
-    grids.push(vec![]);
+    let lines : Vec<String> = buffered.lines().map_while(Result::ok).collect();
+    let mut grids = [vec![], vec![]];
     for line in lines {
         let row : Vec<char> = line.chars().collect();
         let mut empty : Vec<char> = vec![];
@@ -44,7 +42,6 @@ fn solve(path: &Path) {
     let window = initscr();
     let mut xoffs : i32 = 0;
     let mut yoffs : i32 = 0;
-    let mut do_loop = false;
     nl();
     noecho();
     curs_set(0);
@@ -113,7 +110,7 @@ fn solve(path: &Path) {
             let loop_len = minutes - v.0;
             println!("loop length: {}", loop_len);
             let rem = (1000000000 - minutes) % loop_len;
-            for (_, m) in &seen {
+            for m in seen.values() {
 //                println!("m: {:?}, v: {:?}, rem: {}", m, v, rem);
                 if v.0 + rem == m.0 {
                     println!("minutes: {}", m.1)

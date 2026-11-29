@@ -99,14 +99,14 @@ fn explode(number: &SnailNumber) -> SnailNumber {
             //	    println!("{} + {}, {}",  c[2].parse::<i64>().unwrap(), a, c[2].parse::<i64>().unwrap() + a);
             format!(
                 "{}{}{}",
-                &c[3].chars().rev().collect::<String>(),
+                c[3].chars().rev().collect::<String>(),
                 c[2].chars()
                     .rev()
                     .collect::<String>()
                     .parse::<i64>()
                     .unwrap()
                     + a,
-                &c[1].chars().rev().collect::<String>()
+                c[1].chars().rev().collect::<String>()
             )
         });
         // println!("old: {}, new_left: {}", parts[0], new_left);

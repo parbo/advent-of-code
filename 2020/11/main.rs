@@ -130,17 +130,18 @@ mod tests {
 
     #[test]
     fn test_part1() {
-        let mut g: Vec<String> = vec![];
-        g.push("L.LL.LL.LL".into());
-        g.push("LLLLLLL.LL".into());
-        g.push("L.L.L..L..".into());
-        g.push("LLLL.LL.LL".into());
-        g.push("L.LL.LL.LL".into());
-        g.push("L.LLLLL.LL".into());
-        g.push("..L.L.....".into());
-        g.push("LLLLLLLLLL".into());
-        g.push("L.LLLLLL.L".into());
-        g.push("L.LLLLL.LL".into());
+        let g: Vec<String> = vec![
+            "L.LL.LL.LL".into(),
+            "LLLLLLL.LL".into(),
+            "L.L.L..L..".into(),
+            "LLLL.LL.LL".into(),
+            "L.LL.LL.LL".into(),
+            "L.LLLLL.LL".into(),
+            "..L.L.....".into(),
+            "LLLLLLLLLL".into(),
+            "L.LLLLLL.L".into(),
+            "L.LLLLL.LL".into(),
+        ];
         let grid = parse_grid(&g);
         assert_eq!(part1(&grid), 37);
     }

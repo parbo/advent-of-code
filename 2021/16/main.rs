@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn test_parse_packet_1() {
-        let data = parse(&vec!["D2FE28".into()]);
+        let data = parse(&["D2FE28".into()]);
         let (p, len) = parse_packet(&data, 0, 0);
         assert_eq!(len, 15);
         assert_eq!(p.id, 4u8);
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn test_parse_packet_2() {
-        let data = parse(&vec!["38006F45291200".into()]);
+        let data = parse(&["38006F45291200".into()]);
         let (p, len) = parse_packet(&data, 0, 0);
         assert_eq!(len, 43);
         assert_eq!(p.id, 6u8);
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn test_parse_packet_3() {
-        let data = parse(&vec!["EE00D40C823060".into()]);
+        let data = parse(&["EE00D40C823060".into()]);
         let (p, len) = parse_packet(&data, 0, 0);
         assert_eq!(len, 45);
         assert_eq!(p.id, 3u8);
@@ -170,70 +170,64 @@ mod tests {
 
     #[test]
     fn test_part1_1() {
-        assert_eq!(part1(&parse(&vec!["8A004A801A8002F478".into()])), 16);
+        assert_eq!(part1(&parse(&["8A004A801A8002F478".into()])), 16);
     }
 
     #[test]
     fn test_part1_2() {
-        assert_eq!(
-            part1(&parse(&vec!["620080001611562C8802118E34".into()])),
-            12
-        );
+        assert_eq!(part1(&parse(&["620080001611562C8802118E34".into()])), 12);
     }
 
     #[test]
     fn test_part1_3() {
-        assert_eq!(
-            part1(&parse(&vec!["C0015000016115A2E0802F182340".into()])),
-            23
-        );
+        assert_eq!(part1(&parse(&["C0015000016115A2E0802F182340".into()])), 23);
     }
 
     #[test]
     fn test_part1_4() {
         assert_eq!(
-            part1(&parse(&vec!["A0016C880162017C3686B18A3D4780".into()])),
+            part1(&parse(&["A0016C880162017C3686B18A3D4780".into()])),
             31
         );
     }
 
     #[test]
     fn test_part2_1() {
-        assert_eq!(part2(&parse(&vec!["C200B40A82".into()])), 3);
+        assert_eq!(part2(&parse(&["C200B40A82".into()])), 3);
     }
 
     #[test]
     fn test_part2_2() {
-        assert_eq!(part2(&parse(&vec!["04005AC33890".into()])), 54);
+        assert_eq!(part2(&parse(&["04005AC33890".into()])), 54);
     }
 
     #[test]
     fn test_part2_3() {
-        assert_eq!(part2(&parse(&vec!["880086C3E88112".into()])), 7);
+        assert_eq!(part2(&parse(&["880086C3E88112".into()])), 7);
     }
 
     #[test]
     fn test_part2_4() {
-        assert_eq!(part2(&parse(&vec!["CE00C43D881120".into()])), 9);
+        assert_eq!(part2(&parse(&["CE00C43D881120".into()])), 9);
     }
 
     #[test]
     fn test_part2_5() {
-        assert_eq!(part2(&parse(&vec!["D8005AC2A8F0".into()])), 1);
+        assert_eq!(part2(&parse(&["D8005AC2A8F0".into()])), 1);
     }
 
     #[test]
     fn test_part2_6() {
-        assert_eq!(part2(&parse(&vec!["F600BC2D8F".into()])), 0);
+        assert_eq!(part2(&parse(&["F600BC2D8F".into()])), 0);
     }
 
     #[test]
     fn test_part2_7() {
-        assert_eq!(part2(&parse(&vec!["9C005AC2F8F0".into()])), 0);
+        assert_eq!(part2(&parse(&["9C005AC2F8F0".into()])), 0);
     }
 
     #[test]
     fn test_part2_8() {
-        assert_eq!(part2(&parse(&vec!["9C0141080250320F1802104A08".into()])), 1);
+        assert_eq!(part2(&parse(&["9C0141080250320F1802104A08".into()])), 1);
     }
 }

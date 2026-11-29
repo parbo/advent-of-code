@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn test_part1() {
         assert_eq!(
-            part1(&parse(&vec![
+            part1(&parse(&[
                 "2199943210".into(),
                 "3987894921".into(),
                 "9856789892".into(),
@@ -135,7 +135,7 @@ mod tests {
     #[test]
     fn test_part2() {
         assert_eq!(
-            part2(&parse(&vec![
+            part2(&parse(&[
                 "2199943210".into(),
                 "3987894921".into(),
                 "9856789892".into(),

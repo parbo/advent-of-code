@@ -11,3 +11,6 @@ regex = "1.12.2"
 [[bin]]
 name = 'template'
 path = 'main.rs'
+
+[lints.cargo]
+unused_dependencies = "allow"

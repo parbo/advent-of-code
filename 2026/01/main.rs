@@ -1,4 +1,4 @@
-use std::{collections::HashMap, iter::*};
+use std::iter::*;
 
 use aoc::Itertools;
 

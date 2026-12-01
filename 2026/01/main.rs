@@ -1,55 +1,40 @@
-use std::iter::*;
+use std::{collections::HashMap, iter::*};
 
-// #[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
-// #[display("{thing}: {al}-{ah} or {bl}-{bh}")]
-// struct Rule {
-//     thing: String,
-//     al: i64,
-//     ah: i64,
-//     bl: i64,
-//     bh: i64,
-// }
+use aoc::Itertools;
 
 type ParsedItem = i64;
 type Parsed = Vec<ParsedItem>;
 
 fn part1(data: &Parsed) -> i64 {
-    println!("{:?}", data);
-    0
+    let mut counts: HashMap<i64, i64> = HashMap::new();
+    for d in data {
+        *counts.entry(*d).or_insert(0) += 1;
+    }
+    counts
+        .iter()
+        .sorted_by(|a, b| b.1.cmp(a.1))
+        .take(3)
+        .map(|x| x.0)
+        .product()
 }
 
-fn part2(_: &Parsed) -> i64 {
-    0
+fn part2(data: &Parsed) -> i64 {
+    let mut counts: HashMap<i64, i64> = HashMap::new();
+    for d in data {
+        *counts.entry(*d).or_insert(0) += 1;
+    }
+    counts
+        .iter()
+        .sorted_by(|a, b| a.1.cmp(b.1))
+        .take(3)
+        .map(|x| x.0)
+        .product()
 }
 
 fn parse(lines: &[String]) -> Parsed {
     lines.iter().map(|x| x.parse().unwrap()).collect()
-    // lines[0].iter().map(|x| x.parse().unwrap()).collect()
-    // lines.iter().map(|x| aoc::things(x)).collect()
-    // lines[0].iter().map(|x| aoc::things(x)).collect()
 }
 
 fn main() {
     aoc::run_main(parse, part1, part2);
-}
-
-#[cfg(test)]
-mod tests {
-    // use super::*;
-
-    // fn example() -> Vec<String> {
-    //     let s = include_str!("example.txt");
-    //     s.lines().map(|x| x.to_string()).collect()
-    // }
-
-    // fn example() -> Vec<String> {
-    // 	   vec![
-    //         "0".into()
-    //     ]
-    // }
-
-    // #[test]
-    // fn test_part1() {
-    //     assert_eq!(part1(&parse(&example())), 0);
-    // }
 }

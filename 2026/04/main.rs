@@ -1,3 +1,9 @@
+#[cfg(feature = "vis")]
+use aoc::GridDrawer;
+
+#[cfg(feature = "vis")]
+use std::collections::HashMap;
+
 use std::iter::*;
 
 use aoc::Itertools;
@@ -32,11 +38,52 @@ fn part1(data: &Parsed) -> i64 {
     data.iter().map(|x| instructions(x)).sum()
 }
 
+#[cfg(feature = "vis")]
+fn draw(data: &Parsed) {
+    let mut gd = aoc::BitmapGridDrawer::new(
+        |x| match x {
+            'r' => [0xff, 0, 0],
+            'o' => [0xff, 0x7f, 0],
+            'y' => [0xff, 0xff, 0],
+            'g' => [0, 0xff, 0],
+            'b' => [0, 0, 0xff],
+            'v' => [0x94, 0, 0xd3],
+            _ => [0, 0, 0],
+        },
+        "ppm/day04/part2",
+    );
+    gd.set_bg([0, 0, 0]);
+    let mut multi: Vec<char> = vec![];
+    for d in data {
+        multi.extend(d);
+    }
+
+    let szx = 2000;
+    let szy = 140;
+
+    for stride in 1..multi.len() {
+        let num_rows = multi.len() / stride;
+        let mut g = HashMap::new();
+        g.insert([0, 0], ' ');
+        g.insert([szx as i64, szy as i64], ' ');
+        for col in 0..stride {
+            for row in 0..num_rows {
+                if col < szx && row < szy {
+                    let pos = col + row * stride;
+                    g.insert([col as i64, row as i64], multi[pos]);
+                }
+            }
+        }
+        gd.draw(&g);
+    }
+}
+
 fn part2(data: &Parsed) -> i64 {
     let mut multi: Vec<char> = vec![];
     for d in data {
         multi.extend(d);
     }
+
     'sloop: for stride in 1..multi.len() {
         let num_rows = multi.len() / stride;
         for col in 0..stride {
@@ -56,6 +103,9 @@ fn part2(data: &Parsed) -> i64 {
                 }
             }
         }
+        #[cfg(feature = "vis")]
+        draw(data);
+
         return stride as i64;
     }
     panic!();

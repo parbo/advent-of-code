@@ -1,6 +1,6 @@
 use std::{collections::HashSet, iter::*};
 
-use aoc::Itertools;
+use aoc::{digits, from_digits, Itertools};
 
 #[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
 enum Button {
@@ -9,29 +9,26 @@ enum Button {
     #[display("[oct]")]
     Oct,
     #[display("[*{0}]")]
-    Mul(i64),
+    Mul(u64),
     #[display("[/{0}]")]
-    Div(i64),
+    Div(u64),
     #[display("[{0}->{1}]")]
-    Replace(i64, i64),
+    Replace(u64, u64),
     #[display("[{0}]")]
-    Append(i64),
+    Append(u64),
 }
 
 type ParsedItem = Button;
 type Parsed = Vec<ParsedItem>;
 
-fn operation(b: &Button, n: i64) -> i64 {
+fn operation(b: &Button, n: u64) -> u64 {
     let nn = match b {
         Button::Bksp => n / 10,
-        Button::Oct => format!("{n:o}").parse().unwrap(),
+        Button::Oct => from_digits(digits(n, 8), 10),
         Button::Mul(x) => n * x,
         Button::Div(x) => n / x,
         Button::Replace(x, y) => {
-            let ys = y.to_string();
-            let xs = x.to_string();
-            let ns = n.to_string();
-            ns.replace(&xs, &ys).parse().unwrap()
+            from_digits(digits(n, 10).map(|d| if d == *x { *y } else { d }), 10)
         }
         Button::Append(x) => n * 10 + x,
     };
@@ -42,7 +39,7 @@ fn operation(b: &Button, n: i64) -> i64 {
     }
 }
 
-fn calculate(btns: &[Button]) -> i64 {
+fn calculate(btns: &[Button]) -> u64 {
     let mut n = 0;
     for b in btns {
         n = operation(b, n);
@@ -50,7 +47,7 @@ fn calculate(btns: &[Button]) -> i64 {
     n
 }
 
-fn part1(data: &Parsed) -> i64 {
+fn part1(data: &Parsed) -> u64 {
     let mut nums = HashSet::new();
     for n in 0..=3 {
         repeat_n(data.iter().cloned(), n)
@@ -63,7 +60,7 @@ fn part1(data: &Parsed) -> i64 {
     nums.iter().sum()
 }
 
-fn part2(data: &Parsed) -> i64 {
+fn part2(data: &Parsed) -> u64 {
     let mut nums = HashSet::from([0]);
     let mut todo = vec![0];
     while let Some(v) = todo.pop() {

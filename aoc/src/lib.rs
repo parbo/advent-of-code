@@ -88,6 +88,9 @@ pub use smallvec::{smallvec, SmallVec};
 mod asciiset;
 pub use asciiset::*;
 
+mod digits;
+pub use digits::{digits, from_digits};
+
 pub fn length(v: FVec3) -> f64 {
     vec_square_length(v).sqrt()
 }

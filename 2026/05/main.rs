@@ -63,8 +63,18 @@ fn part1(data: &Parsed) -> i64 {
     nums.iter().sum()
 }
 
-fn part2(_: &Parsed) -> i64 {
-    0
+fn part2(data: &Parsed) -> i64 {
+    let mut nums = HashSet::from([0]);
+    let mut todo = vec![0];
+    while let Some(v) = todo.pop() {
+        for b in data {
+            let nv = operation(b, v);
+            if nv != v && nums.insert(nv) {
+                todo.push(nv);
+            }
+        }
+    }
+    nums.iter().sum()
 }
 
 fn parse(lines: &[String]) -> Parsed {

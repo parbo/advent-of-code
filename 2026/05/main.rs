@@ -2,7 +2,9 @@ use std::{collections::HashSet, iter::*};
 
 use aoc::{digits, from_digits, Itertools};
 
-#[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(
+    parse_display::Display, parse_display::FromStr, Debug, Copy, Clone, PartialEq, Eq, Hash,
+)]
 enum Button {
     #[display("[bksp]")]
     Bksp,
@@ -21,15 +23,13 @@ enum Button {
 type ParsedItem = Button;
 type Parsed = Vec<ParsedItem>;
 
-fn operation(b: &Button, n: u64) -> u64 {
+fn operation(b: Button, n: u64) -> u64 {
     let nn = match b {
         Button::Bksp => n / 10,
         Button::Oct => from_digits(digits(n, 8), 10),
         Button::Mul(x) => n * x,
         Button::Div(x) => n / x,
-        Button::Replace(x, y) => {
-            from_digits(digits(n, 10).map(|d| if d == *x { *y } else { d }), 10)
-        }
+        Button::Replace(x, y) => from_digits(digits(n, 10).map(|d| if d == x { y } else { d }), 10),
         Button::Append(x) => n * 10 + x,
     };
     if nn > 9999 {
@@ -42,7 +42,7 @@ fn operation(b: &Button, n: u64) -> u64 {
 fn calculate(btns: &[Button]) -> u64 {
     let mut n = 0;
     for b in btns {
-        n = operation(b, n);
+        n = operation(*b, n);
     }
     n
 }
@@ -65,7 +65,7 @@ fn part2(data: &Parsed) -> u64 {
     let mut todo = vec![0];
     while let Some(v) = todo.pop() {
         for b in data {
-            let nv = operation(b, v);
+            let nv = operation(*b, v);
             if nv != v && nums.insert(nv) {
                 todo.push(nv);
             }

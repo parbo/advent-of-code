@@ -1,3 +1,5 @@
+//! Unsigned digit iteration and number construction in arbitrary bases.
+
 use num::{PrimInt, Unsigned};
 
 /// Iterates over an unsigned number's digits, most significant first.

@@ -1,9 +1,12 @@
+#[cfg(feature = "vis")]
+use aoc::GridDrawer;
+
 use std::{
     collections::{HashMap, HashSet},
     iter::*,
 };
 
-use aoc::{Grid, GridDrawer, PointDisplay, point_add};
+use aoc::{Grid, PointDisplay, point_add};
 
 type ParsedItem = (i64, Vec<i64>);
 type Parsed = Vec<ParsedItem>;
@@ -44,9 +47,28 @@ fn peel(g: &Graph) -> Graph {
 }
 
 fn make_square(g: &Graph) -> HashMap<aoc::Point, i64> {
+    #[cfg(feature = "vis")]
+    let mut gd = aoc::BitmapGridDrawer::new(
+        |c| {
+            [
+                (c & 0xffi64) as u8,
+                (c >> 8 & 0xffi64) as u8,
+                (c >> 16 & 0xffi64) as u8,
+            ]
+        },
+        "ppm/day6/part2",
+    );
+    #[cfg(feature = "vis")]
+    gd.set_bg([0, 0, 0]);
+
     let mut grid = HashMap::new();
     let mut rem_g = g.clone();
     let mut lvl = 0i64;
+    #[cfg(feature = "vis")]
+    {
+        let w = g.len().isqrt() as i64 - 1;
+        grid.set_value([w, w], 0);
+    }
     loop {
         let mut corners = get_conn(&rem_g, 2);
         let mut sides = get_conn(&rem_g, 3)
@@ -66,6 +88,8 @@ fn make_square(g: &Graph) -> HashMap<aoc::Point, i64> {
         let mut pos = [lvl, lvl];
         let mut next = if rem_g[&next_tl].is_empty() {
             grid.set_value(pos, next_tl);
+            #[cfg(feature = "vis")]
+            gd.draw(&grid);
             break;
         } else if lvl == 0 {
             *rem_g[&next_tl].iter().next().unwrap()
@@ -79,8 +103,12 @@ fn make_square(g: &Graph) -> HashMap<aoc::Point, i64> {
         sides.remove(&next);
         let mut dir = aoc::EAST;
         grid.set_value(pos, next_tl);
+        #[cfg(feature = "vis")]
+        gd.draw(&grid);
         pos = point_add(pos, dir);
         grid.set_value(pos, next);
+        #[cfg(feature = "vis")]
+        gd.draw(&grid);
         loop {
             pos = point_add(pos, dir);
             next = if let Some(nn) = rem_g[&next].intersection(&sides).next() {
@@ -94,6 +122,8 @@ fn make_square(g: &Graph) -> HashMap<aoc::Point, i64> {
             corners.remove(&next);
             sides.remove(&next);
             grid.set_value(pos, next);
+            #[cfg(feature = "vis")]
+            gd.draw(&grid);
             assert!(pos[0] >= 0);
             assert!(pos[1] >= 0);
         }
@@ -126,17 +156,6 @@ fn get_coord(s: &HashMap<aoc::Point, i64>, val: i64) -> aoc::Point {
 fn part2(data: &Parsed) -> PointDisplay {
     let g = make_graph(data);
     let s = make_square(&g);
-    let mut gd = aoc::BitmapGridDrawer::new(
-        |c| {
-            [
-                ((c >> 16) & 0xffi64) as u8,
-                ((c >> 8) & 0xffi64) as u8,
-                (c & 0xffi64) as u8,
-            ]
-        },
-        "ppm/2026/part2",
-    );
-    gd.draw(&s);
     let a = get_coord(&s, 1);
     let b = get_coord(&s, 2);
     let c = get_coord(&s, 3);

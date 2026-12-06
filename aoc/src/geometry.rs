@@ -2,10 +2,53 @@
 
 use crate::collections::FxHashMap;
 use lazy_static::lazy_static;
+use std::fmt;
 use std::iter::from_fn;
 
 pub type PointBig = vecmath::Vector2<i128>;
 pub type Point = vecmath::Vector2<i64>;
+
+/// Formats a [`Point`] as `[x,y]` for both display and debug output.
+///
+/// `Point` is an array alias, so it cannot implement `Display` directly.
+/// Wrap it when printing coordinates or returning them from a puzzle part.
+///
+/// ```
+/// use aoc::PointDisplay;
+///
+/// assert_eq!(format!("{}", PointDisplay([46, 58])), "[46,58]");
+/// assert_eq!(format!("{}", PointDisplay([-2, 0])), "[-2,0]");
+///
+/// let point: PointDisplay = [46, 58].into();
+/// assert_eq!(point.to_string(), "[46,58]");
+/// assert_eq!(format!("{point:<30}"), format!("{:<30}", "[46,58]"));
+/// assert_eq!(format!("{point:>10}"), "   [46,58]");
+/// assert_eq!(format!("{point:*^11}"), "**[46,58]**");
+///
+/// let points: Vec<PointDisplay> = vec![[1, 2].into(), [3, 4].into()];
+/// assert_eq!(format!("{points:?}"), "[[1,2], [3,4]]");
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PointDisplay(pub Point);
+
+impl From<Point> for PointDisplay {
+    fn from(point: Point) -> Self {
+        Self(point)
+    }
+}
+
+impl fmt::Display for PointDisplay {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(&format!("[{},{}]", self.0[0], self.0[1]))
+    }
+}
+
+impl fmt::Debug for PointDisplay {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
 pub type FPoint = vecmath::Vector2<f64>;
 pub type Vec3 = vecmath::Vector3<i64>;
 pub type FVec3 = vecmath::Vector3<f64>;

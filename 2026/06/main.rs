@@ -3,7 +3,7 @@ use std::{
     iter::*,
 };
 
-use aoc::{Grid, GridDrawer, point_add};
+use aoc::{Grid, GridDrawer, PointDisplay, point_add};
 
 type ParsedItem = (i64, Vec<i64>);
 type Parsed = Vec<ParsedItem>;
@@ -123,7 +123,7 @@ fn get_coord(s: &HashMap<aoc::Point, i64>, val: i64) -> aoc::Point {
     panic!()
 }
 
-fn part2(data: &Parsed) -> i64 {
+fn part2(data: &Parsed) -> PointDisplay {
     let g = make_graph(data);
     let s = make_square(&g);
     let mut gd = aoc::BitmapGridDrawer::new(
@@ -180,9 +180,7 @@ fn part2(data: &Parsed) -> i64 {
     assert_eq!(transform(b), f);
     assert_eq!(transform(c), g);
 
-    let p = transform(get_coord(&s, 2026));
-    println!("{:?}", p);
-    0
+    transform(get_coord(&s, 2026)).into()
 }
 
 fn parse(lines: &[String]) -> Parsed {

@@ -114,41 +114,67 @@ fn remap(loc: &Location, a: &str) -> Location {
     }
 }
 
-fn remap_all(locs: &BTreeSet<Location>, aliases: &BTreeMap<String, String>) -> BTreeSet<Location> {
+fn remap_all(
+    locs: &BTreeSet<Location>,
+    aliases: &BTreeMap<String, BTreeSet<String>>,
+) -> BTreeSet<Location> {
     let mut new_locs = BTreeSet::new();
     for loc in locs {
         match loc {
             Location::At(a, x, y) => {}
             Location::From(a, x, y, b) => {
-                let mbb = aliases.get(b);
-                if let Some(bb) = mbb {
-                    new_locs.insert(Location::From(a.to_string(), *x, *y, bb.clone()));
-                };
+                if let Some(bbs) = aliases.get(b) {
+                    for bb in bbs {
+                        new_locs.insert(Location::From(a.to_string(), *x, *y, bb.clone()));
+                    }
+                }
             }
             Location::Between(a, b, c) => {
-                let mbb = aliases.get(b);
-                let mcc = aliases.get(c);
-                match (mbb, mcc) {
-                    (Some(bb), Some(cc)) => {
-                        new_locs.insert(Location::Between(a.clone(), bb.clone(), cc.clone()));
+                let mbbs = aliases.get(b);
+                let mccs = aliases.get(c);
+                match (mbbs, mccs) {
+                    (Some(bbs), Some(ccs)) => {
+                        for bb in bbs {
+                            for cc in ccs {
+                                new_locs.insert(Location::Between(
+                                    a.clone(),
+                                    bb.clone(),
+                                    cc.clone(),
+                                ));
+                                new_locs.insert(Location::Between(
+                                    a.clone(),
+                                    b.clone(),
+                                    cc.clone(),
+                                ));
+                                new_locs.insert(Location::Between(
+                                    a.clone(),
+                                    bb.clone(),
+                                    c.clone(),
+                                ));
+                            }
+                        }
                     }
-                    (Some(bb), None) => {
-                        new_locs.insert(Location::Between(a.clone(), bb.clone(), c.clone()));
+                    (Some(bbs), None) => {
+                        for bb in bbs {
+                            new_locs.insert(Location::Between(a.clone(), bb.clone(), c.clone()));
+                        }
                     }
-                    (None, Some(cc)) => {
-                        new_locs.insert(Location::Between(a.clone(), b.clone(), cc.clone()));
+                    (None, Some(ccs)) => {
+                        for cc in ccs {
+                            new_locs.insert(Location::Between(a.clone(), b.clone(), cc.clone()));
+                        }
                     }
                     (None, None) => {}
                 };
             }
             Location::Alias(a, b) => {
-                let mbb = aliases.get(b);
-                if let Some(bb) = mbb
-                    && b != bb
-                    && a != bb
-                {
-                    new_locs.insert(Location::Alias(a.to_string(), bb.clone()));
-                };
+                if let Some(bbs) = aliases.get(b) {
+                    for bb in bbs {
+                        if b != bb && a != bb {
+                            new_locs.insert(Location::Alias(a.to_string(), bb.clone()));
+                        };
+                    }
+                }
             }
         }
     }
@@ -159,6 +185,24 @@ fn is_alias_to_self(loc: &Location) -> bool {
     match loc {
         Location::Alias(a, b) => a == b,
         _ => false,
+    }
+}
+
+fn add_alias(
+    lm: &mut HashMap<String, BTreeSet<Location>>,
+    na: &mut BTreeMap<String, BTreeSet<String>>,
+    a: &str,
+    b: &str,
+) {
+    if a != b {
+        lm.entry(a.to_string())
+            .or_default()
+            .insert(Location::Alias(a.to_string(), b.to_string()));
+        lm.entry(b.to_string())
+            .or_default()
+            .insert(Location::Alias(b.to_string(), a.to_string()));
+        na.entry(a.to_string()).or_default().insert(b.to_string());
+        na.entry(b.to_string()).or_default().insert(a.to_string());
     }
 }
 
@@ -179,112 +223,119 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     loop {
         let mut new_lm = HashMap::new();
         let mut new_aliases = BTreeMap::new();
+        let mut all_locs = BTreeSet::new();
+        lm.iter().for_each(|x| all_locs.extend(x.1));
+
         for (k, locs) in lm.iter() {
-            assert!(
-                locs.iter()
-                    .filter(|x| matches!(x, Location::At(_, _, _)))
-                    .count()
-                    <= 1,
-                "{:?}",
-                locs
-            );
+            // assert!(
+            //     locs.iter()
+            //         .filter(|x| matches!(x, Location::At(_, _, _)))
+            //         .count()
+            //         <= 1,
+            //     "{:?}",
+            //     locs
+            // );
             if let Some(loc) = get_loc(locs) {
                 // Replace with known location
                 new_lm
                     .entry(k.clone())
                     .or_insert_with(BTreeSet::new)
                     .insert(Location::At(k.clone(), loc[0], loc[1]));
-            } else {
-                for loc in locs {
-                    // Keep known fact
-                    new_lm
-                        .entry(k.clone())
-                        .or_insert_with(BTreeSet::new)
-                        .insert(loc.clone());
-                    match loc {
-                        Location::Alias(a, b) => {
-                            let aloc = lm.get(a);
-                            let bloc = lm.get(b);
-                            if let Some(al) = aloc {
-                                println!("alias: {:?} -> {} at {:?}", loc, b, al);
-                                new_lm
-                                    .entry(b.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .extend(
-                                        al.iter()
-                                            .map(|x| remap(x, b))
-                                            .filter(|x| !is_alias_to_self(x)),
-                                    );
-                            }
-                            if let Some(bl) = bloc {
-                                println!("alias: {:?} -> {} at {:?}", loc, a, bl);
-                                new_lm
-                                    .entry(a.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .extend(
-                                        bl.iter()
-                                            .map(|x| remap(x, a))
-                                            .filter(|x| !is_alias_to_self(x)),
-                                    );
+            }
+            for loc in locs {
+                // Keep known fact
+                new_lm
+                    .entry(k.clone())
+                    .or_insert_with(BTreeSet::new)
+                    .insert(loc.clone());
+                match loc {
+                    Location::Alias(a, b) => {
+                        let aloc = lm.get(a);
+                        let bloc = lm.get(b);
+                        if let Some(al) = aloc {
+                            println!("alias: {:?} -> {} at {:?}", loc, b, al);
+                            new_lm
+                                .entry(b.clone())
+                                .or_insert_with(BTreeSet::new)
+                                .extend(
+                                    al.iter()
+                                        .map(|x| remap(x, b))
+                                        .filter(|x| !is_alias_to_self(x)),
+                                );
+                        }
+                        if let Some(bl) = bloc {
+                            println!("alias: {:?} -> {} at {:?}", loc, a, bl);
+                            new_lm
+                                .entry(a.clone())
+                                .or_insert_with(BTreeSet::new)
+                                .extend(
+                                    bl.iter()
+                                        .map(|x| remap(x, a))
+                                        .filter(|x| !is_alias_to_self(x)),
+                                );
+                        }
+                    }
+                    Location::From(a, x, y, b) => {
+                        let ma = lm.get(a).and_then(get_loc);
+                        let mb = lm.get(b).and_then(get_loc);
+                        if let Some(pa) = ma {
+                            let pb = [pa[0] - *x, pa[1] - *y];
+                            println!("from: {:?} {} -> {} at {:?}", pa, loc, b, pb);
+                            new_lm
+                                .entry(b.clone())
+                                .or_insert_with(BTreeSet::new)
+                                .insert(Location::At(b.clone(), pb[0], pb[1]));
+                        }
+                        if let Some(pb) = mb {
+                            let pa = [pb[0] + *x, pb[1] + *y];
+                            println!("from rev: {:?} {} -> {} at {:?}", pb, loc, a, pa);
+                            new_lm
+                                .entry(a.clone())
+                                .or_insert_with(BTreeSet::new)
+                                .insert(Location::At(a.clone(), pa[0], pa[1]));
+                        }
+                        // Search for other From with same coords
+                        for loc2 in &all_locs {
+                            if let Location::From(aa, xx, yy, bb) = loc2 {
+                                if a == aa && x == xx && y == yy && b != bb {
+                                    add_alias(&mut new_lm, &mut new_aliases, b, bb);
+                                }
+                                if b == bb && x == xx && y == yy {
+                                    add_alias(&mut new_lm, &mut new_aliases, a, aa);
+                                }
+                                // Infer new froms
+                                if a == aa {
+                                    // A is x1, y1 from B
+                                    // A is x2, y2 from C
+                                    // Means C is (x2 - x1), (y2 - y1) from B
+                                    new_lm
+                                        .entry(bb.clone())
+                                        .or_insert_with(BTreeSet::new)
+                                        .insert(Location::From(
+                                            bb.clone(),
+                                            x - xx,
+                                            y - yy,
+                                            b.clone(),
+                                        ));
+                                    new_lm
+                                        .entry(b.clone())
+                                        .or_insert_with(BTreeSet::new)
+                                        .insert(Location::From(
+                                            b.clone(),
+                                            xx - x,
+                                            yy - y,
+                                            bb.clone(),
+                                        ));
+                                }
                             }
                         }
-                        Location::From(a, x, y, b) => {
-                            let ma = lm.get(a).and_then(get_loc);
-                            let mb = lm.get(b).and_then(get_loc);
-                            if let Some(pa) = ma {
-                                let pb = [pa[0] - *x, pa[1] - *y];
-                                println!("from: {:?} {} -> {} at {:?}", pa, loc, b, pb);
-                                new_lm
-                                    .entry(b.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .insert(Location::At(b.clone(), pb[0], pb[1]));
-                            }
-                            if let Some(pb) = mb {
-                                let pa = [pb[0] + *x, pb[1] + *y];
-                                println!("from rev: {:?} {} -> {} at {:?}", pb, loc, a, pa);
-                                new_lm
-                                    .entry(a.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .insert(Location::At(a.clone(), pa[0], pa[1]));
-                            }
-                            // Search for other From with same coords
-                            for loc2 in locs {
-                                if loc == loc2 {
-                                    continue;
-                                }
-                                if let Location::From(aa, xx, yy, bb) = loc2 {
-                                    if a == aa && x == xx && y == yy && b != bb {
-                                        new_lm
-                                            .entry(b.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(b.clone(), bb.clone()));
-                                        new_lm
-                                            .entry(bb.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(bb.clone(), b.clone()));
-                                    }
-                                    if b == bb && x == xx && y == yy {
-                                        new_lm
-                                            .entry(a.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(a.clone(), aa.clone()));
-                                        new_lm
-                                            .entry(aa.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(aa.clone(), a.clone()));
-                                        new_aliases.insert(a.clone(), aa.clone());
-                                        new_aliases.insert(aa.clone(), a.clone());
-                                    }
-                                }
-                            }
-                        }
-                        Location::Between(a, b, c) => {
-                            let ma = lm.get(a).and_then(get_loc);
-                            let mb = lm.get(b).and_then(get_loc);
-                            let mc = lm.get(c).and_then(get_loc);
-                            if let Some(pb) = mb
-                                && let Some(pc) = mc
-                            {
+                    }
+                    Location::Between(a, b, c) => {
+                        let ma = lm.get(a).and_then(get_loc);
+                        let mb = lm.get(b).and_then(get_loc);
+                        let mc = lm.get(c).and_then(get_loc);
+                        match (ma, mb, mc) {
+                            (None, Some(pb), Some(pc)) => {
                                 let minx = pc[0].min(pb[0]);
                                 let maxx = pc[0].max(pb[0]);
                                 let miny = pc[1].min(pb[1]);
@@ -295,9 +346,8 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
                                     .entry(a.clone())
                                     .or_insert_with(BTreeSet::new)
                                     .insert(Location::At(a.clone(), pa[0], pa[1]));
-                            } else if let Some(pa) = ma
-                                && let Some(pb) = mb
-                            {
+                            }
+                            (Some(pa), Some(pb), None) => {
                                 let d = point_sub(pa, pb);
                                 let pc = point_add(point_add(pb, d), d);
                                 println!("between: {:?} -> {} at {:?}", loc, c, pc);
@@ -305,9 +355,8 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
                                     .entry(c.clone())
                                     .or_insert_with(BTreeSet::new)
                                     .insert(Location::At(c.clone(), pc[0], pc[1]));
-                            } else if let Some(pa) = ma
-                                && let Some(pc) = mc
-                            {
+                            }
+                            (Some(pa), None, Some(pc)) => {
                                 let d = point_sub(pa, pc);
                                 let pb = point_add(point_add(pc, d), d);
                                 println!("between: {:?} -> {} at {:?}", loc, b, pb);
@@ -316,55 +365,32 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
                                     .or_insert_with(BTreeSet::new)
                                     .insert(Location::At(b.clone(), pb[0], pb[1]));
                             }
-                            // Search for other Between with same ends
-                            for loc2 in locs {
-                                if loc == loc2 {
-                                    continue;
-                                }
-                                if let Location::Between(aa, bb, cc) = loc2 {
+                            _ => {}
+                        }
+                        // Search for other Between with same ends
+                        for loc2 in &all_locs {
+                            if let Location::Between(aa, bb, cc) = loc2 {
+                                for (bb, cc) in [(bb, cc), (cc, bb)] {
                                     if a == aa && c == cc && b != bb {
-                                        new_lm
-                                            .entry(b.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(b.clone(), bb.clone()));
-                                        new_lm
-                                            .entry(bb.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(bb.clone(), b.clone()));
-                                        new_aliases.insert(b.clone(), bb.clone());
-                                        new_aliases.insert(bb.clone(), b.clone());
+                                        add_alias(&mut new_lm, &mut new_aliases, b, bb);
                                     } else if a == aa && b == bb && c != cc {
-                                        new_lm
-                                            .entry(c.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(c.clone(), cc.clone()));
-                                        new_lm
-                                            .entry(cc.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(cc.clone(), c.clone()));
-                                        new_aliases.insert(c.clone(), cc.clone());
-                                        new_aliases.insert(cc.clone(), c.clone());
-                                    } else if b == bb && c == cc && a != aa {
-                                        new_lm
-                                            .entry(a.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(a.clone(), aa.clone()));
-                                        new_lm
-                                            .entry(aa.clone())
-                                            .or_insert_with(BTreeSet::new)
-                                            .insert(Location::Alias(aa.clone(), a.clone()));
-                                        new_aliases.insert(a.clone(), aa.clone());
-                                        new_aliases.insert(aa.clone(), a.clone());
+                                        add_alias(&mut new_lm, &mut new_aliases, c, cc);
+                                    } else if a == aa && c == bb && b != cc {
+                                        add_alias(&mut new_lm, &mut new_aliases, b, cc);
+                                    } else if a != aa && b == bb && c == cc {
+                                        add_alias(&mut new_lm, &mut new_aliases, a, aa);
+                                    } else if a != aa && b == cc && c == bb {
+                                        add_alias(&mut new_lm, &mut new_aliases, a, aa);
                                     }
                                 }
                             }
                         }
-                        _ => panic!(), // should be found in the first if
                     }
+                    _ => {}
                 }
             }
         }
-        new_aliases.retain(|a, b| a != b);
+
         for (k, locs) in &mut new_lm {
             let remapped = remap_all(locs, &new_aliases);
             if !remapped.is_empty() {

@@ -23,6 +23,8 @@ enum Location {
     From(String, i64, i64, String),
     #[display("{0} is between {1} and {2}")]
     Between(String, String, String),
+    #[display("{0} is alias for {1}")]
+    Alias(String, String),
 }
 
 type ParsedItem = Location;
@@ -56,6 +58,7 @@ fn find(
                         None
                     }
                 }
+                Location::Alias(a, b) => find(data, seen, b),
             } {
                 return Some(p);
             }
@@ -85,6 +88,9 @@ fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
             Location::Between(a, _, _) => {
                 add_loc(&mut locmap, a, d.clone());
             }
+            Location::Alias(a, _) => {
+                add_loc(&mut locmap, a, d.clone());
+            }
         };
     }
     locmap
@@ -97,6 +103,22 @@ fn get_loc(locs: &BTreeSet<Location>) -> Option<Point> {
         }
     }
     None
+}
+
+fn remap(loc: &Location, a: &str) -> Location {
+    match loc {
+        Location::At(_, x, y) => Location::At(a.to_string(), *x, *y),
+        Location::From(_, x, y, b) => Location::From(a.to_string(), *x, *y, b.clone()),
+        Location::Between(_, b, c) => Location::Between(a.to_string(), b.clone(), c.clone()),
+        Location::Alias(_, b) => Location::Alias(a.to_string(), b.clone()),
+    }
+}
+
+fn is_alias_to_self(loc: &Location) -> bool {
+    match loc {
+        Location::Alias(a, b) => a == b,
+        _ => false,
+    }
 }
 
 fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
@@ -113,7 +135,6 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     }
     dbg!(tot);
     let mut loops = 0;
-    let mut last_tot = 0;
     loop {
         let mut new_lm = HashMap::new();
         for (k, locs) in lm.iter() {
@@ -139,6 +160,32 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
                         .or_insert_with(BTreeSet::new)
                         .insert(loc.clone());
                     match loc {
+                        Location::Alias(a, b) => {
+                            let aloc = lm.get(a);
+                            let bloc = lm.get(b);
+                            if let Some(al) = aloc {
+                                println!("alias: {:?} -> {} at {:?}", loc, b, al);
+                                new_lm
+                                    .entry(b.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .extend(
+                                        al.iter()
+                                            .map(|x| remap(x, b))
+                                            .filter(|x| !is_alias_to_self(x)),
+                                    );
+                            }
+                            if let Some(bl) = bloc {
+                                println!("alias: {:?} -> {} at {:?}", loc, a, bl);
+                                new_lm
+                                    .entry(a.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .extend(
+                                        bl.iter()
+                                            .map(|x| remap(x, a))
+                                            .filter(|x| !is_alias_to_self(x)),
+                                    );
+                            }
+                        }
                         Location::From(a, x, y, b) => {
                             let ma = lm.get(a).and_then(get_loc);
                             let mb = lm.get(b).and_then(get_loc);
@@ -157,6 +204,34 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
                                     .entry(a.clone())
                                     .or_insert_with(BTreeSet::new)
                                     .insert(Location::At(a.clone(), pa[0], pa[1]));
+                            }
+                            // Search for other From with same coords
+                            for loc2 in locs {
+                                if loc == loc2 {
+                                    continue;
+                                }
+                                if let Location::From(aa, xx, yy, bb) = loc2 {
+                                    if a == aa && x == xx && y == yy {
+                                        new_lm
+                                            .entry(b.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(b.clone(), bb.clone()));
+                                        new_lm
+                                            .entry(bb.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(bb.clone(), b.clone()));
+                                    }
+                                    if b == bb && x == xx && y == yy {
+                                        new_lm
+                                            .entry(b.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(b.clone(), aa.clone()));
+                                        new_lm
+                                            .entry(aa.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(aa.clone(), a.clone()));
+                                    }
+                                }
                             }
                         }
                         Location::Between(a, b, c) => {
@@ -197,14 +272,47 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
                                     .or_insert_with(BTreeSet::new)
                                     .insert(Location::At(b.clone(), pb[0], pb[1]));
                             }
+                            // Search for other Between with same ends
+                            for loc2 in locs {
+                                if loc == loc2 {
+                                    continue;
+                                }
+                                if let Location::Between(aa, bb, cc) = loc2 {
+                                    if a == aa && c == cc {
+                                        new_lm
+                                            .entry(b.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(b.clone(), bb.clone()));
+                                        new_lm
+                                            .entry(bb.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(bb.clone(), b.clone()));
+                                    } else if a == aa && b == bb {
+                                        new_lm
+                                            .entry(c.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(c.clone(), cc.clone()));
+                                        new_lm
+                                            .entry(cc.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(cc.clone(), c.clone()));
+                                    } else if b == bb && c == cc {
+                                        new_lm
+                                            .entry(a.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(a.clone(), aa.clone()));
+                                        new_lm
+                                            .entry(aa.clone())
+                                            .or_insert_with(BTreeSet::new)
+                                            .insert(Location::Alias(aa.clone(), a.clone()));
+                                    }
+                                }
+                            }
                         }
                         _ => panic!(), // should be found in the first if
                     }
                 }
             }
-        }
-        if lm == new_lm {
-            break;
         }
         dbg!(
             loops,
@@ -218,10 +326,9 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
             //            dbg!(k, locs);
         }
         dbg!(tot);
-        // if tot == last_tot {
-        //     break;
-        // }
-        last_tot = tot;
+        if lm == new_lm {
+            break;
+        }
         lm = new_lm;
     }
 
@@ -231,6 +338,11 @@ fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     println!("================================================================");
     println!("================================================================");
 
+    // dbg!(
+    //     &lm.iter()
+    //         .filter(|x| get_loc(x.1).is_none())
+    //         .collect::<HashMap<_, _>>()
+    // );
     let mut seen = HashSet::new();
     find(&lm, &mut seen, "X").unwrap().into()
 }

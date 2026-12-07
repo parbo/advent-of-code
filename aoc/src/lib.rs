@@ -9,7 +9,7 @@
 //! - [`graph`]: graph construction and pathfinding.
 //! - [`drawing`] and [`font`]: grid rendering and bitmap fonts.
 //! - [`parsing`] and [`input`]: text parsing, puzzle input, and the puzzle runner.
-//! - [`math`] and [`mod@digits`]: numeric helpers and base conversion.
+//! - [`math`], [`linear`], and [`mod@digits`]: numeric helpers, linear equations, and base conversion.
 //! - [`collections`], [`bits`], and [`asciiset`]: collection and bit utilities.
 //!
 //! ```
@@ -33,6 +33,7 @@ pub mod graph;
 pub mod grid;
 pub mod hexgrid;
 pub mod input;
+pub mod linear;
 pub mod math;
 pub mod parsing;
 
@@ -47,5 +48,6 @@ pub use graph::*;
 pub use grid::*;
 pub use hexgrid::*;
 pub use input::*;
+pub use linear::*;
 pub use math::*;
 pub use parsing::*;

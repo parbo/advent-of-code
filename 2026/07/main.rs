@@ -74,7 +74,7 @@ fn find(
 fn add_loc(locmap: &mut HashMap<String, BTreeSet<Location>>, a: &str, loc: Location) {
     locmap
         .entry(a.to_string())
-        .or_insert_with(BTreeSet::new)
+        .or_default()
         .insert(loc);
 }
 
@@ -85,7 +85,7 @@ fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
             Location::At(a, _, _) => {
                 add_loc(&mut locmap, a, d.clone());
             }
-            Location::From(a, x, y, b) => {
+            Location::From(a, _x, _y, _b) => {
                 add_loc(&mut locmap, a, d.clone());
             }
             Location::Between(a, _, _) => {
@@ -129,7 +129,7 @@ fn make_linear(data: &Parsed) -> Vec<Linear> {
 
 fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     let mut seen = HashSet::new();
-    find(&locmap, &mut seen, "SHOVEL").unwrap().into()
+    find(locmap, &mut seen, "SHOVEL").unwrap().into()
 }
 
 fn exact_rows(linear: &[Linear]) -> Vec<Linear<BigRational>> {

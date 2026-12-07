@@ -3,9 +3,8 @@ use std::{
     iter::*,
 };
 
-use aoc::{Point, PointDisplay};
-use num_rational::BigRational;
-use num_traits::{ToPrimitive, Zero};
+use aoc::{BigRational, LinearEquation, Point, PointDisplay, solve_linear_system};
+use num_traits::ToPrimitive;
 
 #[derive(
     parse_display::Display,
@@ -27,11 +26,7 @@ enum Location {
     Between(String, String, String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Linear<T = i64> {
-    coefficients: BTreeMap<String, T>,
-    rhs: [T; 2],
-}
+type Linear = LinearEquation<String, i64, 2>;
 
 type ParsedItem = Location;
 type Parsed = Vec<ParsedItem>;
@@ -72,10 +67,7 @@ fn find(
 }
 
 fn add_loc(locmap: &mut HashMap<String, BTreeSet<Location>>, a: &str, loc: Location) {
-    locmap
-        .entry(a.to_string())
-        .or_default()
-        .insert(loc);
+    locmap.entry(a.to_string()).or_default().insert(loc);
 }
 
 fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
@@ -127,149 +119,6 @@ fn make_linear(data: &Parsed) -> Vec<Linear> {
     linear
 }
 
-fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
-    let mut seen = HashSet::new();
-    find(locmap, &mut seen, "SHOVEL").unwrap().into()
-}
-
-fn exact_rows(linear: &[Linear]) -> Vec<Linear<BigRational>> {
-    linear
-        .iter()
-        .map(|row| Linear {
-            coefficients: row
-                .coefficients
-                .iter()
-                .map(|(name, value)| (name.clone(), BigRational::from_integer((*value).into())))
-                .collect(),
-            rhs: row.rhs.map(|value| BigRational::from_integer(value.into())),
-        })
-        .collect()
-}
-
-fn forward_eliminate(linear: &[Linear]) -> Vec<Linear<BigRational>> {
-    let mut lm = exact_rows(linear);
-    for row in &mut lm {
-        row.coefficients.retain(|_, value| !value.is_zero());
-    }
-    //    dbg!(&lm);
-    let mut columns = BTreeSet::new();
-    linear
-        .iter()
-        .map(|x| x.coefficients.keys().cloned())
-        .for_each(|x| columns.extend(x));
-    let mut columns = columns.into_iter().collect::<Vec<_>>();
-    columns.sort();
-    // Do gaussian elimination
-    // linear is a sparse representation of the augmented matrix
-    let num_rows = lm.len();
-    let mut col = 0;
-    'rows: for i in 0..num_rows {
-        loop {
-            if col >= columns.len() {
-                break 'rows;
-            }
-            // Maybe swap
-            let mut r = i;
-            while r < lm.len()
-                && lm[r]
-                    .coefficients
-                    .get(&columns[col])
-                    .is_none_or(|value| value.is_zero())
-            {
-                r += 1;
-            }
-            if r < lm.len() {
-                lm.swap(i, r);
-                break;
-            } else {
-                col += 1;
-            }
-        }
-        let c = &columns[col];
-        let num = lm[i].coefficients.get(c).unwrap().clone();
-        // Normalize the pivot to 1 before eliminating the column below it.
-        for value in lm[i].coefficients.values_mut() {
-            *value /= &num;
-        }
-        for value in &mut lm[i].rhs {
-            *value /= &num;
-        }
-        let (upper, lower) = lm.split_at_mut(i + 1);
-        let pivot = &upper[i];
-        for row in lower {
-            let Some(factor) = row.coefficients.get(c).cloned() else {
-                continue;
-            };
-            for (name, value) in &pivot.coefficients {
-                *row.coefficients.entry(name.clone()).or_default() -= &factor * value;
-            }
-            row.coefficients.retain(|_, value| !value.is_zero());
-            for axis in 0..2 {
-                row.rhs[axis] -= &factor * &pivot.rhs[axis];
-            }
-        }
-        col += 1;
-    }
-
-    lm
-}
-
-fn back_substitute(
-    rows: &[Linear<BigRational>],
-) -> Result<BTreeMap<String, [BigRational; 2]>, String> {
-    // Each pivot is expressed in terms of any remaining free variables.
-    // Keeping these terms lets them cancel in earlier equations.
-    let mut expressions: BTreeMap<String, (BTreeMap<String, BigRational>, [BigRational; 2])> =
-        BTreeMap::new();
-    for row in rows.iter().rev() {
-        let mut terms = row
-            .coefficients
-            .iter()
-            .filter(|(_, value)| !value.is_zero());
-        let Some((pivot, coefficient)) = terms.next() else {
-            if row.rhs.iter().any(|value| !value.is_zero()) {
-                return Err(format!("Inconsistent equation: 0 = {:?}", row.rhs));
-            }
-            continue;
-        };
-
-        let mut rhs = row.rhs.clone();
-        let mut free = BTreeMap::new();
-        for (name, value) in terms {
-            if let Some((dependencies, known_rhs)) = expressions.get(name) {
-                for axis in 0..2 {
-                    rhs[axis] -= value * &known_rhs[axis];
-                }
-                for (dependency, factor) in dependencies {
-                    *free
-                        .entry(dependency.clone())
-                        .or_insert_with(BigRational::zero) -= value * factor;
-                }
-            } else {
-                // This variable has no pivot, so its value remains free.
-                *free.entry(name.clone()).or_insert_with(BigRational::zero) -= value;
-            }
-        }
-        for value in &mut rhs {
-            *value /= coefficient;
-        }
-        free.retain(|_, value| !value.is_zero());
-        for value in free.values_mut() {
-            *value /= coefficient;
-        }
-        expressions.insert(pivot.clone(), (free, rhs));
-    }
-
-    let mut solved = BTreeMap::new();
-    for (name, (dependencies, rhs)) in expressions {
-        if !dependencies.is_empty() {
-            continue;
-        }
-        solved.insert(name, rhs);
-    }
-    Ok(solved)
-}
-
 fn integer_point(name: &str, rhs: [BigRational; 2]) -> Result<Point, String> {
     if !rhs.iter().all(|value| value.is_integer()) {
         return Err(format!("Non-integer coordinates for {name}: {rhs:?}"));
@@ -283,9 +132,15 @@ fn integer_point(name: &str, rhs: [BigRational; 2]) -> Result<Point, String> {
     Ok([convert(0)?, convert(1)?])
 }
 
-fn find2(linear: &[Linear]) -> PointDisplay {
-    let lm = forward_eliminate(linear);
-    let solved = back_substitute(&lm).expect("Could not back-substitute the equations");
+fn part1(data: &Parsed) -> PointDisplay {
+    let locmap = make_locmap(data);
+    let mut seen = HashSet::new();
+    find(&locmap, &mut seen, "SHOVEL").unwrap().into()
+}
+
+fn part2(data: &Parsed) -> PointDisplay {
+    let linear = make_linear(data);
+    let solved = solve_linear_system(&linear).expect("Could not solve the equations");
     let target = solved
         .get("X")
         .expect("X is not uniquely determined")
@@ -293,16 +148,6 @@ fn find2(linear: &[Linear]) -> PointDisplay {
     integer_point("X", target)
         .expect("X must have integer coordinates")
         .into()
-}
-
-fn part1(data: &Parsed) -> PointDisplay {
-    let locmap = make_locmap(data);
-    find1(&locmap)
-}
-
-fn part2(data: &Parsed) -> PointDisplay {
-    let linear = make_linear(data);
-    find2(&linear)
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -317,134 +162,16 @@ fn main() {
 mod tests {
     use super::*;
 
-    fn equation(terms: &[(&str, i64)], rhs: Point) -> Linear {
-        Linear {
-            coefficients: terms
-                .iter()
-                .map(|(name, value)| (name.to_string(), *value))
-                .collect(),
-            rhs,
-        }
-    }
-
     #[test]
-    fn forward_elimination_cancels_pivot_and_introduces_terms() {
-        let rows = vec![
-            equation(&[("A", 2), ("B", 1)], [7, 11]),
-            equation(&[("A", 3)], [6, 9]),
-        ];
-        assert_eq!(
-            forward_eliminate(&rows),
-            vec![
-                Linear {
-                    coefficients: BTreeMap::from([
-                        ("A".into(), BigRational::from_integer(1.into())),
-                        ("B".into(), BigRational::new(1.into(), 2.into())),
-                    ]),
-                    rhs: [
-                        BigRational::new(7.into(), 2.into()),
-                        BigRational::new(11.into(), 2.into())
-                    ],
-                },
-                exact_rows(&[equation(&[("B", 1)], [3, 5])]).remove(0),
-            ]
-        );
-    }
-
-    #[test]
-    fn forward_elimination_handles_redundant_rows() {
-        let rows = vec![
-            equation(&[("A", 1)], [3, 5]),
-            equation(&[("B", 1)], [4, 6]),
-            equation(&[("A", 1), ("B", 1)], [7, 11]),
-        ];
-        assert_eq!(
-            forward_eliminate(&rows),
-            exact_rows(&[rows[0].clone(), rows[1].clone(), equation(&[], [0, 0])])
-        );
-    }
-
-    #[test]
-    fn forward_elimination_skips_zero_columns_and_swaps_rows() {
-        let rows = vec![
-            equation(&[("A", 0), ("B", 0)], [0, 0]),
-            equation(&[("A", 0), ("B", 2)], [8, 12]),
-        ];
-        assert_eq!(
-            forward_eliminate(&rows),
-            exact_rows(&[equation(&[("B", 1)], [4, 6]), equation(&[], [0, 0])])
-        );
-    }
-
-    #[test]
-    fn back_substitution_solves_both_coordinates() {
-        let rows = vec![
-            equation(&[("A", 2), ("B", 3)], [16, 22]),
-            equation(&[("B", -2)], [-4, -8]),
-            equation(&[], [0, 0]),
-        ];
-        assert_eq!(
-            back_substitute(&exact_rows(&rows)).unwrap(),
-            BTreeMap::from([
-                (
-                    "A".into(),
-                    [5, 5].map(|v| BigRational::from_integer(v.into()))
-                ),
-                (
-                    "B".into(),
-                    [2, 4].map(|v| BigRational::from_integer(v.into()))
-                ),
-            ])
-        );
-    }
-
-    #[test]
-    fn back_substitution_cancels_free_dependencies() {
-        let rows = vec![
-            equation(&[("A", 1), ("B", 1), ("C", -1)], [3, 5]),
-            equation(&[("B", 2), ("C", -2)], [0, 0]),
-        ];
-        assert_eq!(
-            back_substitute(&exact_rows(&rows)).unwrap(),
-            BTreeMap::from([(
-                "A".into(),
-                [3, 5].map(|v| BigRational::from_integer(v.into()))
-            ),])
-        );
-    }
-
-    #[test]
-    fn back_substitution_rejects_inconsistency() {
-        assert!(back_substitute(&exact_rows(&[equation(&[], [0, 1])])).is_err());
-    }
-
-    #[test]
-    fn back_substitution_preserves_fractional_coordinates() {
-        let rows = vec![
-            equation(&[("A", 2), ("B", -2)], [0, 0]),
-            equation(&[("B", 2)], [4, 3]),
-        ];
-        let solved = back_substitute(&exact_rows(&rows)).unwrap();
-        let expected = [
+    fn integer_coordinates_are_checked_without_rounding() {
+        let fractional = [
             BigRational::from_integer(2.into()),
             BigRational::new(3.into(), 2.into()),
         ];
-        assert_eq!(solved["A"], expected);
-        assert_eq!(solved["B"], expected);
-        assert!(integer_point("A", expected).is_err());
-    }
-
-    #[test]
-    fn elimination_handles_intermediates_larger_than_i64() {
-        let scale = i64::MAX;
-        let rows = vec![
-            equation(&[("A", scale), ("B", 1)], [scale, scale]),
-            equation(&[("A", scale - 1), ("B", 1)], [scale - 1, scale - 1]),
-        ];
-        let eliminated = forward_eliminate(&rows);
-        let solved = back_substitute(&eliminated).unwrap();
-        assert_eq!(integer_point("A", solved["A"].clone()).unwrap(), [1, 1]);
-        assert_eq!(integer_point("B", solved["B"].clone()).unwrap(), [0, 0]);
+        assert!(integer_point("A", fractional).is_err());
+        let too_large = BigRational::from_integer(num_traits::One::one())
+            + BigRational::from_integer(i64::MAX.into());
+        assert!(integer_point("A", [too_large.clone(), too_large]).is_err());
     }
 
     #[test]

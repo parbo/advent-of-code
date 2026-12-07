@@ -1,0 +1,154 @@
+use std::{
+    collections::{HashMap, HashSet},
+    iter::*,
+};
+
+use aoc::{Point, PointDisplay};
+
+#[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
+enum Location {
+    #[display("{0} is at {1},{2}")]
+    At(String, i64, i64),
+    #[display("{0} is {1},{2} from {3}")]
+    From(String, i64, i64, String),
+    #[display("{0} is between {1} and {2}")]
+    Between(String, String, String),
+}
+
+type ParsedItem = Location;
+type Parsed = Vec<ParsedItem>;
+
+fn find(
+    data: &HashMap<String, Location>,
+    seen: &mut HashSet<String>,
+    needle: &str,
+) -> Option<Point> {
+    if let Some(nl) = data.get(needle) {
+        if seen.insert(needle.to_string()) {
+            match nl {
+                Location::At(_, x, y) => Some([*x, *y]),
+                Location::From(_, x, y, b) => {
+                    find(data, seen, b).map(|bloc| [bloc[0] + x, bloc[1] + y])
+                }
+                Location::Between(_, a, b) => {
+                    if let Some(aloc) = find(data, seen, a)
+                        && let Some(bloc) = find(data, seen, b)
+                    {
+                        let minx = bloc[0].min(aloc[0]);
+                        let maxx = bloc[0].max(aloc[0]);
+                        let miny = bloc[1].min(aloc[1]);
+                        let maxy = bloc[1].max(aloc[1]);
+                        Some([minx + (maxx - minx) / 2, miny + (maxy - miny) / 2])
+                    } else {
+                        None
+                    }
+                }
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    }
+}
+
+fn make_locmap(data: &Parsed) -> HashMap<String, Location> {
+    let mut locmap = HashMap::new();
+    for d in data {
+        match d {
+            Location::At(a, _, _) => {
+                locmap.insert(a.clone(), d.clone());
+            }
+            Location::From(a, x, y, b) => {
+                locmap.insert(a.clone(), d.clone());
+                locmap
+                    .entry(b.clone())
+                    .or_insert_with(|| Location::From(b.clone(), -x, -y, a.clone()));
+            }
+            Location::Between(a, _, _) => {
+                locmap.insert(a.clone(), d.clone());
+            }
+        };
+    }
+    locmap
+}
+
+fn find1(locmap: &HashMap<String, Location>) -> PointDisplay {
+    let mut seen = HashSet::new();
+    find(&locmap, &mut seen, "SHOVEL").unwrap().into()
+}
+
+fn find2(locmap: &HashMap<String, Location>) -> PointDisplay {
+    let mut lm = locmap.clone();
+    loop {
+        let mut changed = false;
+        let keys = lm
+            .iter()
+            .filter_map(|x| {
+                if matches!(x.1, Location::At(_, _, _)) {
+                    None
+                } else {
+                    Some(x.0.clone())
+                }
+            })
+            .collect::<Vec<String>>();
+        dbg!(keys.len());
+        for k in keys {
+            let mut seen = HashSet::new();
+            if let Some(p) = find(&lm, &mut seen, &k) {
+                changed = true;
+                dbg!("before", &lm[&k]);
+                lm.entry(k.clone())
+                    .and_modify(|x| *x = Location::At(k.clone(), p[0], p[1]));
+                dbg!("after", &lm[&k]);
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let mut seen = HashSet::new();
+    find(&lm, &mut seen, "X").unwrap().into()
+}
+
+fn part1(data: &Parsed) -> PointDisplay {
+    let locmap = make_locmap(data);
+    find1(&locmap)
+}
+
+fn part2(data: &Parsed) -> PointDisplay {
+    let locmap = make_locmap(data);
+    find2(&locmap)
+}
+
+fn parse(lines: &[String]) -> Parsed {
+    lines.iter().map(|x| x.parse().unwrap()).collect()
+}
+
+fn main() {
+    aoc::run_main(parse, part1, part2);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn example() -> Vec<String> {
+        vec![
+            "A is at 10606,13707".into(),
+            "B is +17,-161 from A".into(),
+            "C is -91,+60 from D".into(),
+            "E is at 10379,13888".into(),
+            "G is +0,-0 from H".into(),
+            "SHOVEL is between F and C".into(),
+            "F is at 9960,13817".into(),
+            "D is between E and B".into(),
+        ]
+    }
+
+    #[test]
+    fn test_part1() {
+        assert_eq!(part1(&parse(&example())), aoc::PointDisplay([10185, 13797]));
+    }
+}

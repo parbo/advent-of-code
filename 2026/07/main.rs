@@ -1,11 +1,21 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     iter::*,
 };
 
 use aoc::{Point, PointDisplay};
 
-#[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(
+    parse_display::Display,
+    parse_display::FromStr,
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+)]
 enum Location {
     #[display("{0} is at {1},{2}")]
     At(String, i64, i64),
@@ -19,7 +29,7 @@ type ParsedItem = Location;
 type Parsed = Vec<ParsedItem>;
 
 fn find(
-    data: &HashMap<String, Vec<Location>>,
+    data: &HashMap<String, BTreeSet<Location>>,
     seen: &mut HashSet<String>,
     needle: &str,
 ) -> Option<Point> {
@@ -54,14 +64,14 @@ fn find(
     None
 }
 
-fn add_loc(locmap: &mut HashMap<String, Vec<Location>>, a: &str, loc: Location) {
+fn add_loc(locmap: &mut HashMap<String, BTreeSet<Location>>, a: &str, loc: Location) {
     locmap
         .entry(a.to_string())
-        .or_insert_with(|| vec![])
-        .push(loc);
+        .or_insert_with(BTreeSet::new)
+        .insert(loc);
 }
 
-fn make_locmap(data: &Parsed) -> HashMap<String, Vec<Location>> {
+fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
     let mut locmap = HashMap::new();
     for d in data {
         match d {
@@ -80,12 +90,12 @@ fn make_locmap(data: &Parsed) -> HashMap<String, Vec<Location>> {
     locmap
 }
 
-fn find1(locmap: &HashMap<String, Vec<Location>>) -> PointDisplay {
+fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     let mut seen = HashSet::new();
     find(&locmap, &mut seen, "SHOVEL").unwrap().into()
 }
 
-fn find2(locmap: &HashMap<String, Vec<Location>>) -> PointDisplay {
+fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     let mut lm = locmap.clone();
     // loop {
     //     let mut changed = false;

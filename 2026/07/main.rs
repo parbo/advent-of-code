@@ -3,7 +3,9 @@ use std::{
     iter::*,
 };
 
-use aoc::{Point, PointDisplay, point_add, point_sub};
+use aoc::{Point, PointDisplay};
+use num_rational::BigRational;
+use num_traits::{ToPrimitive, Zero};
 
 #[derive(
     parse_display::Display,
@@ -23,8 +25,12 @@ enum Location {
     From(String, i64, i64, String),
     #[display("{0} is between {1} and {2}")]
     Between(String, String, String),
-    #[display("{0} is alias for {1}")]
-    Alias(String, String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Linear<T = i64> {
+    coefficients: BTreeMap<String, T>,
+    rhs: [T; 2],
 }
 
 type ParsedItem = Location;
@@ -38,7 +44,6 @@ fn find(
     if let Some(nls) = data.get(needle)
         && seen.insert(needle.to_string())
     {
-        dbg!(needle, nls);
         for nl in nls {
             if let Some(p) = match nl {
                 Location::At(_, x, y) => Some([*x, *y]),
@@ -58,7 +63,6 @@ fn find(
                         None
                     }
                 }
-                Location::Alias(a, b) => find(data, seen, b),
             } {
                 return Some(p);
             }
@@ -83,12 +87,8 @@ fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
             }
             Location::From(a, x, y, b) => {
                 add_loc(&mut locmap, a, d.clone());
-                add_loc(&mut locmap, b, Location::From(b.clone(), -x, -y, a.clone()));
             }
             Location::Between(a, _, _) => {
-                add_loc(&mut locmap, a, d.clone());
-            }
-            Location::Alias(a, _) => {
                 add_loc(&mut locmap, a, d.clone());
             }
         };
@@ -96,114 +96,35 @@ fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
     locmap
 }
 
-fn get_loc(locs: &BTreeSet<Location>) -> Option<Point> {
-    for loc in locs {
-        if let Location::At(_, x, y) = loc {
-            return Some([*x, *y]);
-        }
-    }
-    None
-}
-
-fn remap(loc: &Location, a: &str) -> Location {
-    match loc {
-        Location::At(_, x, y) => Location::At(a.to_string(), *x, *y),
-        Location::From(_, x, y, b) => Location::From(a.to_string(), *x, *y, b.clone()),
-        Location::Between(_, b, c) => Location::Between(a.to_string(), b.clone(), c.clone()),
-        Location::Alias(_, b) => Location::Alias(a.to_string(), b.clone()),
-    }
-}
-
-fn remap_all(
-    locs: &BTreeSet<Location>,
-    aliases: &BTreeMap<String, BTreeSet<String>>,
-) -> BTreeSet<Location> {
-    let mut new_locs = BTreeSet::new();
-    for loc in locs {
-        match loc {
-            Location::At(a, x, y) => {}
+fn make_linear(data: &Parsed) -> Vec<Linear> {
+    let mut linear = Vec::new();
+    for d in data {
+        match d {
+            Location::At(a, x, y) => {
+                linear.push(Linear {
+                    coefficients: BTreeMap::from([(a.clone(), 1)]),
+                    rhs: [*x, *y],
+                });
+            }
             Location::From(a, x, y, b) => {
-                if let Some(bbs) = aliases.get(b) {
-                    for bb in bbs {
-                        new_locs.insert(Location::From(a.to_string(), *x, *y, bb.clone()));
-                    }
-                }
+                linear.push(Linear {
+                    coefficients: BTreeMap::from([(a.clone(), 1), (b.clone(), -1)]),
+                    rhs: [*x, *y],
+                });
             }
             Location::Between(a, b, c) => {
-                let mbbs = aliases.get(b);
-                let mccs = aliases.get(c);
-                match (mbbs, mccs) {
-                    (Some(bbs), Some(ccs)) => {
-                        for bb in bbs {
-                            for cc in ccs {
-                                new_locs.insert(Location::Between(
-                                    a.clone(),
-                                    bb.clone(),
-                                    cc.clone(),
-                                ));
-                                new_locs.insert(Location::Between(
-                                    a.clone(),
-                                    b.clone(),
-                                    cc.clone(),
-                                ));
-                                new_locs.insert(Location::Between(
-                                    a.clone(),
-                                    bb.clone(),
-                                    c.clone(),
-                                ));
-                            }
-                        }
-                    }
-                    (Some(bbs), None) => {
-                        for bb in bbs {
-                            new_locs.insert(Location::Between(a.clone(), bb.clone(), c.clone()));
-                        }
-                    }
-                    (None, Some(ccs)) => {
-                        for cc in ccs {
-                            new_locs.insert(Location::Between(a.clone(), b.clone(), cc.clone()));
-                        }
-                    }
-                    (None, None) => {}
-                };
+                linear.push(Linear {
+                    coefficients: BTreeMap::from([
+                        (a.clone(), 2),
+                        (b.clone(), -1),
+                        (c.clone(), -1),
+                    ]),
+                    rhs: [0, 0],
+                });
             }
-            Location::Alias(a, b) => {
-                if let Some(bbs) = aliases.get(b) {
-                    for bb in bbs {
-                        if b != bb && a != bb {
-                            new_locs.insert(Location::Alias(a.to_string(), bb.clone()));
-                        };
-                    }
-                }
-            }
-        }
+        };
     }
-    new_locs
-}
-
-fn is_alias_to_self(loc: &Location) -> bool {
-    match loc {
-        Location::Alias(a, b) => a == b,
-        _ => false,
-    }
-}
-
-fn add_alias(
-    lm: &mut HashMap<String, BTreeSet<Location>>,
-    na: &mut BTreeMap<String, BTreeSet<String>>,
-    a: &str,
-    b: &str,
-) {
-    if a != b {
-        lm.entry(a.to_string())
-            .or_default()
-            .insert(Location::Alias(a.to_string(), b.to_string()));
-        lm.entry(b.to_string())
-            .or_default()
-            .insert(Location::Alias(b.to_string(), a.to_string()));
-        na.entry(a.to_string()).or_default().insert(b.to_string());
-        na.entry(b.to_string()).or_default().insert(a.to_string());
-    }
+    linear
 }
 
 fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
@@ -211,225 +132,167 @@ fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     find(&locmap, &mut seen, "SHOVEL").unwrap().into()
 }
 
-fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
-    let mut lm = locmap.clone();
-    dbg!(lm.len(), lm.iter().filter_map(|x| get_loc(x.1)).count());
-    let mut tot = 0;
-    for (k, locs) in &lm {
-        tot += locs.len();
-    }
-    dbg!(tot);
-    let mut loops = 0;
-    loop {
-        let mut new_lm = HashMap::new();
-        let mut new_aliases = BTreeMap::new();
-        let mut all_locs = BTreeSet::new();
-        lm.iter().for_each(|x| all_locs.extend(x.1));
+fn exact_rows(linear: &[Linear]) -> Vec<Linear<BigRational>> {
+    linear
+        .iter()
+        .map(|row| Linear {
+            coefficients: row
+                .coefficients
+                .iter()
+                .map(|(name, value)| (name.clone(), BigRational::from_integer((*value).into())))
+                .collect(),
+            rhs: row.rhs.map(|value| BigRational::from_integer(value.into())),
+        })
+        .collect()
+}
 
-        for (k, locs) in lm.iter() {
-            // assert!(
-            //     locs.iter()
-            //         .filter(|x| matches!(x, Location::At(_, _, _)))
-            //         .count()
-            //         <= 1,
-            //     "{:?}",
-            //     locs
-            // );
-            if let Some(loc) = get_loc(locs) {
-                // Replace with known location
-                new_lm
-                    .entry(k.clone())
-                    .or_insert_with(BTreeSet::new)
-                    .insert(Location::At(k.clone(), loc[0], loc[1]));
+fn forward_eliminate(linear: &[Linear]) -> Vec<Linear<BigRational>> {
+    let mut lm = exact_rows(linear);
+    for row in &mut lm {
+        row.coefficients.retain(|_, value| !value.is_zero());
+    }
+    //    dbg!(&lm);
+    let mut columns = BTreeSet::new();
+    linear
+        .iter()
+        .map(|x| x.coefficients.keys().cloned())
+        .for_each(|x| columns.extend(x));
+    let mut columns = columns.into_iter().collect::<Vec<_>>();
+    columns.sort();
+    // Do gaussian elimination
+    // linear is a sparse representation of the augmented matrix
+    let num_rows = lm.len();
+    let mut col = 0;
+    'rows: for i in 0..num_rows {
+        loop {
+            if col >= columns.len() {
+                break 'rows;
             }
-            for loc in locs {
-                // Keep known fact
-                new_lm
-                    .entry(k.clone())
-                    .or_insert_with(BTreeSet::new)
-                    .insert(loc.clone());
-                match loc {
-                    Location::Alias(a, b) => {
-                        let aloc = lm.get(a);
-                        let bloc = lm.get(b);
-                        if let Some(al) = aloc {
-                            println!("alias: {:?} -> {} at {:?}", loc, b, al);
-                            new_lm
-                                .entry(b.clone())
-                                .or_insert_with(BTreeSet::new)
-                                .extend(
-                                    al.iter()
-                                        .map(|x| remap(x, b))
-                                        .filter(|x| !is_alias_to_self(x)),
-                                );
-                        }
-                        if let Some(bl) = bloc {
-                            println!("alias: {:?} -> {} at {:?}", loc, a, bl);
-                            new_lm
-                                .entry(a.clone())
-                                .or_insert_with(BTreeSet::new)
-                                .extend(
-                                    bl.iter()
-                                        .map(|x| remap(x, a))
-                                        .filter(|x| !is_alias_to_self(x)),
-                                );
-                        }
-                    }
-                    Location::From(a, x, y, b) => {
-                        let ma = lm.get(a).and_then(get_loc);
-                        let mb = lm.get(b).and_then(get_loc);
-                        if let Some(pa) = ma {
-                            let pb = [pa[0] - *x, pa[1] - *y];
-                            println!("from: {:?} {} -> {} at {:?}", pa, loc, b, pb);
-                            new_lm
-                                .entry(b.clone())
-                                .or_insert_with(BTreeSet::new)
-                                .insert(Location::At(b.clone(), pb[0], pb[1]));
-                        }
-                        if let Some(pb) = mb {
-                            let pa = [pb[0] + *x, pb[1] + *y];
-                            println!("from rev: {:?} {} -> {} at {:?}", pb, loc, a, pa);
-                            new_lm
-                                .entry(a.clone())
-                                .or_insert_with(BTreeSet::new)
-                                .insert(Location::At(a.clone(), pa[0], pa[1]));
-                        }
-                        // Search for other From with same coords
-                        for loc2 in &all_locs {
-                            if let Location::From(aa, xx, yy, bb) = loc2 {
-                                if a == aa && x == xx && y == yy && b != bb {
-                                    add_alias(&mut new_lm, &mut new_aliases, b, bb);
-                                }
-                                if b == bb && x == xx && y == yy {
-                                    add_alias(&mut new_lm, &mut new_aliases, a, aa);
-                                }
-                                // Infer new froms
-                                if a == aa {
-                                    // A is x1, y1 from B
-                                    // A is x2, y2 from C
-                                    // Means C is (x2 - x1), (y2 - y1) from B
-                                    new_lm
-                                        .entry(bb.clone())
-                                        .or_insert_with(BTreeSet::new)
-                                        .insert(Location::From(
-                                            bb.clone(),
-                                            x - xx,
-                                            y - yy,
-                                            b.clone(),
-                                        ));
-                                    new_lm
-                                        .entry(b.clone())
-                                        .or_insert_with(BTreeSet::new)
-                                        .insert(Location::From(
-                                            b.clone(),
-                                            xx - x,
-                                            yy - y,
-                                            bb.clone(),
-                                        ));
-                                }
-                            }
-                        }
-                    }
-                    Location::Between(a, b, c) => {
-                        let ma = lm.get(a).and_then(get_loc);
-                        let mb = lm.get(b).and_then(get_loc);
-                        let mc = lm.get(c).and_then(get_loc);
-                        match (ma, mb, mc) {
-                            (None, Some(pb), Some(pc)) => {
-                                let minx = pc[0].min(pb[0]);
-                                let maxx = pc[0].max(pb[0]);
-                                let miny = pc[1].min(pb[1]);
-                                let maxy = pc[1].max(pb[1]);
-                                let pa = [minx + (maxx - minx) / 2, miny + (maxy - miny) / 2];
-                                println!("between: {:?} -> {} at {:?}", loc, a, pa);
-                                new_lm
-                                    .entry(a.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .insert(Location::At(a.clone(), pa[0], pa[1]));
-                            }
-                            (Some(pa), Some(pb), None) => {
-                                let d = point_sub(pa, pb);
-                                let pc = point_add(point_add(pb, d), d);
-                                println!("between: {:?} -> {} at {:?}", loc, c, pc);
-                                new_lm
-                                    .entry(c.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .insert(Location::At(c.clone(), pc[0], pc[1]));
-                            }
-                            (Some(pa), None, Some(pc)) => {
-                                let d = point_sub(pa, pc);
-                                let pb = point_add(point_add(pc, d), d);
-                                println!("between: {:?} -> {} at {:?}", loc, b, pb);
-                                new_lm
-                                    .entry(b.clone())
-                                    .or_insert_with(BTreeSet::new)
-                                    .insert(Location::At(b.clone(), pb[0], pb[1]));
-                            }
-                            _ => {}
-                        }
-                        // Search for other Between with same ends
-                        for loc2 in &all_locs {
-                            if let Location::Between(aa, bb, cc) = loc2 {
-                                for (bb, cc) in [(bb, cc), (cc, bb)] {
-                                    if a == aa && c == cc && b != bb {
-                                        add_alias(&mut new_lm, &mut new_aliases, b, bb);
-                                    } else if a == aa && b == bb && c != cc {
-                                        add_alias(&mut new_lm, &mut new_aliases, c, cc);
-                                    } else if a == aa && c == bb && b != cc {
-                                        add_alias(&mut new_lm, &mut new_aliases, b, cc);
-                                    } else if a != aa && b == bb && c == cc {
-                                        add_alias(&mut new_lm, &mut new_aliases, a, aa);
-                                    } else if a != aa && b == cc && c == bb {
-                                        add_alias(&mut new_lm, &mut new_aliases, a, aa);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    _ => {}
+            // Maybe swap
+            let mut r = i;
+            while r < lm.len()
+                && lm[r]
+                    .coefficients
+                    .get(&columns[col])
+                    .is_none_or(|value| value.is_zero())
+            {
+                r += 1;
+            }
+            if r < lm.len() {
+                lm.swap(i, r);
+                break;
+            } else {
+                col += 1;
+            }
+        }
+        let c = &columns[col];
+        let num = lm[i].coefficients.get(c).unwrap().clone();
+        // Normalize the pivot to 1 before eliminating the column below it.
+        for value in lm[i].coefficients.values_mut() {
+            *value /= &num;
+        }
+        for value in &mut lm[i].rhs {
+            *value /= &num;
+        }
+        let (upper, lower) = lm.split_at_mut(i + 1);
+        let pivot = &upper[i];
+        for row in lower {
+            let Some(factor) = row.coefficients.get(c).cloned() else {
+                continue;
+            };
+            for (name, value) in &pivot.coefficients {
+                *row.coefficients.entry(name.clone()).or_default() -= &factor * value;
+            }
+            row.coefficients.retain(|_, value| !value.is_zero());
+            for axis in 0..2 {
+                row.rhs[axis] -= &factor * &pivot.rhs[axis];
+            }
+        }
+        col += 1;
+    }
+
+    lm
+}
+
+fn back_substitute(
+    rows: &[Linear<BigRational>],
+) -> Result<BTreeMap<String, [BigRational; 2]>, String> {
+    // Each pivot is expressed in terms of any remaining free variables.
+    // Keeping these terms lets them cancel in earlier equations.
+    let mut expressions: BTreeMap<String, (BTreeMap<String, BigRational>, [BigRational; 2])> =
+        BTreeMap::new();
+    for row in rows.iter().rev() {
+        let mut terms = row
+            .coefficients
+            .iter()
+            .filter(|(_, value)| !value.is_zero());
+        let Some((pivot, coefficient)) = terms.next() else {
+            if row.rhs.iter().any(|value| !value.is_zero()) {
+                return Err(format!("Inconsistent equation: 0 = {:?}", row.rhs));
+            }
+            continue;
+        };
+
+        let mut rhs = row.rhs.clone();
+        let mut free = BTreeMap::new();
+        for (name, value) in terms {
+            if let Some((dependencies, known_rhs)) = expressions.get(name) {
+                for axis in 0..2 {
+                    rhs[axis] -= value * &known_rhs[axis];
                 }
+                for (dependency, factor) in dependencies {
+                    *free
+                        .entry(dependency.clone())
+                        .or_insert_with(BigRational::zero) -= value * factor;
+                }
+            } else {
+                // This variable has no pivot, so its value remains free.
+                *free.entry(name.clone()).or_insert_with(BigRational::zero) -= value;
             }
         }
-
-        for (k, locs) in &mut new_lm {
-            let remapped = remap_all(locs, &new_aliases);
-            if !remapped.is_empty() {
-                dbg!(&locs, &remapped);
-                locs.extend(remapped);
-            }
+        for value in &mut rhs {
+            *value /= coefficient;
         }
-        dbg!(
-            loops,
-            new_lm.len(),
-            new_lm.iter().filter_map(|x| get_loc(x.1)).count()
-        );
-        loops += 1;
-        let mut tot = 0;
-        for (k, locs) in &new_lm {
-            tot += locs.len();
-            //            dbg!(k, locs);
+        free.retain(|_, value| !value.is_zero());
+        for value in free.values_mut() {
+            *value /= coefficient;
         }
-        dbg!(tot);
-        if lm == new_lm {
-            break;
-        }
-        lm = new_lm;
+        expressions.insert(pivot.clone(), (free, rhs));
     }
 
-    println!("================================================================");
-    println!("================================================================");
-    println!("================================================================");
-    println!("================================================================");
-    println!("================================================================");
+    let mut solved = BTreeMap::new();
+    for (name, (dependencies, rhs)) in expressions {
+        if !dependencies.is_empty() {
+            continue;
+        }
+        solved.insert(name, rhs);
+    }
+    Ok(solved)
+}
 
-    // dbg!(
-    //     &lm.iter()
-    //         .filter(|x| get_loc(x.1).is_none())
-    //         .collect::<HashMap<_, _>>()
-    // );
-    // dbg!(&lm);
-    let mut seen = HashSet::new();
-    find(&lm, &mut seen, "X").unwrap().into()
+fn integer_point(name: &str, rhs: [BigRational; 2]) -> Result<Point, String> {
+    if !rhs.iter().all(|value| value.is_integer()) {
+        return Err(format!("Non-integer coordinates for {name}: {rhs:?}"));
+    }
+    let convert = |axis: usize| {
+        rhs[axis]
+            .to_integer()
+            .to_i64()
+            .ok_or_else(|| format!("Coordinate for {name} is outside i64 range"))
+    };
+    Ok([convert(0)?, convert(1)?])
+}
+
+fn find2(linear: &[Linear]) -> PointDisplay {
+    let lm = forward_eliminate(linear);
+    let solved = back_substitute(&lm).expect("Could not back-substitute the equations");
+    let target = solved
+        .get("X")
+        .expect("X is not uniquely determined")
+        .clone();
+    integer_point("X", target)
+        .expect("X must have integer coordinates")
+        .into()
 }
 
 fn part1(data: &Parsed) -> PointDisplay {
@@ -438,8 +301,8 @@ fn part1(data: &Parsed) -> PointDisplay {
 }
 
 fn part2(data: &Parsed) -> PointDisplay {
-    let locmap = make_locmap(data);
-    find2(&locmap)
+    let linear = make_linear(data);
+    find2(&linear)
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -453,6 +316,158 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn equation(terms: &[(&str, i64)], rhs: Point) -> Linear {
+        Linear {
+            coefficients: terms
+                .iter()
+                .map(|(name, value)| (name.to_string(), *value))
+                .collect(),
+            rhs,
+        }
+    }
+
+    #[test]
+    fn forward_elimination_cancels_pivot_and_introduces_terms() {
+        let rows = vec![
+            equation(&[("A", 2), ("B", 1)], [7, 11]),
+            equation(&[("A", 3)], [6, 9]),
+        ];
+        assert_eq!(
+            forward_eliminate(&rows),
+            vec![
+                Linear {
+                    coefficients: BTreeMap::from([
+                        ("A".into(), BigRational::from_integer(1.into())),
+                        ("B".into(), BigRational::new(1.into(), 2.into())),
+                    ]),
+                    rhs: [
+                        BigRational::new(7.into(), 2.into()),
+                        BigRational::new(11.into(), 2.into())
+                    ],
+                },
+                exact_rows(&[equation(&[("B", 1)], [3, 5])]).remove(0),
+            ]
+        );
+    }
+
+    #[test]
+    fn forward_elimination_handles_redundant_rows() {
+        let rows = vec![
+            equation(&[("A", 1)], [3, 5]),
+            equation(&[("B", 1)], [4, 6]),
+            equation(&[("A", 1), ("B", 1)], [7, 11]),
+        ];
+        assert_eq!(
+            forward_eliminate(&rows),
+            exact_rows(&[rows[0].clone(), rows[1].clone(), equation(&[], [0, 0])])
+        );
+    }
+
+    #[test]
+    fn forward_elimination_skips_zero_columns_and_swaps_rows() {
+        let rows = vec![
+            equation(&[("A", 0), ("B", 0)], [0, 0]),
+            equation(&[("A", 0), ("B", 2)], [8, 12]),
+        ];
+        assert_eq!(
+            forward_eliminate(&rows),
+            exact_rows(&[equation(&[("B", 1)], [4, 6]), equation(&[], [0, 0])])
+        );
+    }
+
+    #[test]
+    fn back_substitution_solves_both_coordinates() {
+        let rows = vec![
+            equation(&[("A", 2), ("B", 3)], [16, 22]),
+            equation(&[("B", -2)], [-4, -8]),
+            equation(&[], [0, 0]),
+        ];
+        assert_eq!(
+            back_substitute(&exact_rows(&rows)).unwrap(),
+            BTreeMap::from([
+                (
+                    "A".into(),
+                    [5, 5].map(|v| BigRational::from_integer(v.into()))
+                ),
+                (
+                    "B".into(),
+                    [2, 4].map(|v| BigRational::from_integer(v.into()))
+                ),
+            ])
+        );
+    }
+
+    #[test]
+    fn back_substitution_cancels_free_dependencies() {
+        let rows = vec![
+            equation(&[("A", 1), ("B", 1), ("C", -1)], [3, 5]),
+            equation(&[("B", 2), ("C", -2)], [0, 0]),
+        ];
+        assert_eq!(
+            back_substitute(&exact_rows(&rows)).unwrap(),
+            BTreeMap::from([(
+                "A".into(),
+                [3, 5].map(|v| BigRational::from_integer(v.into()))
+            ),])
+        );
+    }
+
+    #[test]
+    fn back_substitution_rejects_inconsistency() {
+        assert!(back_substitute(&exact_rows(&[equation(&[], [0, 1])])).is_err());
+    }
+
+    #[test]
+    fn back_substitution_preserves_fractional_coordinates() {
+        let rows = vec![
+            equation(&[("A", 2), ("B", -2)], [0, 0]),
+            equation(&[("B", 2)], [4, 3]),
+        ];
+        let solved = back_substitute(&exact_rows(&rows)).unwrap();
+        let expected = [
+            BigRational::from_integer(2.into()),
+            BigRational::new(3.into(), 2.into()),
+        ];
+        assert_eq!(solved["A"], expected);
+        assert_eq!(solved["B"], expected);
+        assert!(integer_point("A", expected).is_err());
+    }
+
+    #[test]
+    fn elimination_handles_intermediates_larger_than_i64() {
+        let scale = i64::MAX;
+        let rows = vec![
+            equation(&[("A", scale), ("B", 1)], [scale, scale]),
+            equation(&[("A", scale - 1), ("B", 1)], [scale - 1, scale - 1]),
+        ];
+        let eliminated = forward_eliminate(&rows);
+        let solved = back_substitute(&eliminated).unwrap();
+        assert_eq!(integer_point("A", solved["A"].clone()).unwrap(), [1, 1]);
+        assert_eq!(integer_point("B", solved["B"].clone()).unwrap(), [0, 0]);
+    }
+
+    #[test]
+    fn part2_allows_unrelated_fractional_coordinates() {
+        let data = parse(&[
+            "A is at 0,0".into(),
+            "B is at 1,3".into(),
+            "C is between A and B".into(),
+            "X is at 8,12".into(),
+        ]);
+        assert_eq!(part2(&data), PointDisplay([8, 12]));
+    }
+
+    #[test]
+    fn part2_solves_a_small_system_with_an_unrelated_free_variable() {
+        let data = parse(&[
+            "B is at 2,4".into(),
+            "X is between A and B".into(),
+            "A is +6,+8 from X".into(),
+            "G is +0,+0 from H".into(),
+        ]);
+        assert_eq!(part2(&data), PointDisplay([8, 12]));
+    }
 
     fn example() -> Vec<String> {
         vec![

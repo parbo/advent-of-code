@@ -3,7 +3,7 @@ use std::{
     iter::*,
 };
 
-use aoc::{Point, PointDisplay};
+use aoc::{Point, PointDisplay, point_add, point_sub};
 
 #[derive(
     parse_display::Display,
@@ -90,6 +90,15 @@ fn make_locmap(data: &Parsed) -> HashMap<String, BTreeSet<Location>> {
     locmap
 }
 
+fn get_loc(locs: &BTreeSet<Location>) -> Option<Point> {
+    for loc in locs {
+        if let Location::At(_, x, y) = loc {
+            return Some([*x, *y]);
+        }
+    }
+    None
+}
+
 fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     let mut seen = HashSet::new();
     find(&locmap, &mut seen, "SHOVEL").unwrap().into()
@@ -97,30 +106,124 @@ fn find1(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
 
 fn find2(locmap: &HashMap<String, BTreeSet<Location>>) -> PointDisplay {
     let mut lm = locmap.clone();
-    // loop {
-    //     let mut changed = false;
-    //     let keys = lm
-    //         .iter()
-    //         .filter_map(|x| {
-    //             if matches!(x.1, Location::At(_, _, _)) {
-    //                 None
-    //             } else {
-    //                 Some(x.0.clone())
-    //             }
-    //         })
-    //         .collect::<Vec<String>>();
-    //     for k in keys {
-    //         let mut seen = HashSet::new();
-    //         if let Some(p) = find(&lm, &mut seen, &k) {
-    //             changed = true;
-    //             lm.entry(k.clone())
-    //                 .and_modify(|x| *x = Location::At(k.clone(), p[0], p[1]));
-    //         }
-    //     }
-    //     if !changed {
-    //         break;
-    //     }
-    // }
+    dbg!(lm.len(), lm.iter().filter_map(|x| get_loc(x.1)).count());
+    let mut tot = 0;
+    for (k, locs) in &lm {
+        tot += locs.len();
+    }
+    dbg!(tot);
+    let mut loops = 0;
+    let mut last_tot = 0;
+    loop {
+        let mut new_lm = HashMap::new();
+        for (k, locs) in lm.iter() {
+            assert!(
+                locs.iter()
+                    .filter(|x| matches!(x, Location::At(_, _, _)))
+                    .count()
+                    <= 1,
+                "{:?}",
+                locs
+            );
+            if let Some(loc) = get_loc(locs) {
+                // Replace with known location
+                new_lm
+                    .entry(k.clone())
+                    .or_insert_with(BTreeSet::new)
+                    .insert(Location::At(k.clone(), loc[0], loc[1]));
+            } else {
+                for loc in locs {
+                    // Keep known fact
+                    new_lm
+                        .entry(k.clone())
+                        .or_insert_with(BTreeSet::new)
+                        .insert(loc.clone());
+                    match loc {
+                        Location::From(a, x, y, b) => {
+                            let ma = lm.get(a).and_then(get_loc);
+                            let mb = lm.get(b).and_then(get_loc);
+                            if let Some(pa) = ma {
+                                let pb = [pa[0] - *x, pa[1] - *y];
+                                println!("from: {:?} {} -> {} at {:?}", pa, loc, b, pb);
+                                new_lm
+                                    .entry(b.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .insert(Location::At(b.clone(), pb[0], pb[1]));
+                            }
+                            if let Some(pb) = mb {
+                                let pa = [pb[0] + *x, pb[1] + *y];
+                                println!("from rev: {:?} {} -> {} at {:?}", pb, loc, a, pa);
+                                new_lm
+                                    .entry(a.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .insert(Location::At(a.clone(), pa[0], pa[1]));
+                            }
+                        }
+                        Location::Between(a, b, c) => {
+                            let ma = lm.get(a).and_then(get_loc);
+                            let mb = lm.get(b).and_then(get_loc);
+                            let mc = lm.get(c).and_then(get_loc);
+                            if let Some(pb) = mb
+                                && let Some(pc) = mc
+                            {
+                                let minx = pc[0].min(pb[0]);
+                                let maxx = pc[0].max(pb[0]);
+                                let miny = pc[1].min(pb[1]);
+                                let maxy = pc[1].max(pb[1]);
+                                let pa = [minx + (maxx - minx) / 2, miny + (maxy - miny) / 2];
+                                println!("between: {:?} -> {} at {:?}", loc, a, pa);
+                                new_lm
+                                    .entry(a.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .insert(Location::At(a.clone(), pa[0], pa[1]));
+                            } else if let Some(pa) = ma
+                                && let Some(pb) = mb
+                            {
+                                let d = point_sub(pa, pb);
+                                let pc = point_add(point_add(pb, d), d);
+                                println!("between: {:?} -> {} at {:?}", loc, c, pc);
+                                new_lm
+                                    .entry(c.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .insert(Location::At(c.clone(), pc[0], pc[1]));
+                            } else if let Some(pa) = ma
+                                && let Some(pc) = mc
+                            {
+                                let d = point_sub(pa, pc);
+                                let pb = point_add(point_add(pc, d), d);
+                                println!("between: {:?} -> {} at {:?}", loc, b, pb);
+                                new_lm
+                                    .entry(b.clone())
+                                    .or_insert_with(BTreeSet::new)
+                                    .insert(Location::At(b.clone(), pb[0], pb[1]));
+                            }
+                        }
+                        _ => panic!(), // should be found in the first if
+                    }
+                }
+            }
+        }
+        if lm == new_lm {
+            break;
+        }
+        dbg!(
+            loops,
+            new_lm.len(),
+            new_lm.iter().filter_map(|x| get_loc(x.1)).count()
+        );
+        loops += 1;
+        let mut tot = 0;
+        for (k, locs) in &new_lm {
+            tot += locs.len();
+            //            dbg!(k, locs);
+        }
+        dbg!(tot);
+        // if tot == last_tot {
+        //     break;
+        // }
+        last_tot = tot;
+        lm = new_lm;
+    }
 
     println!("================================================================");
     println!("================================================================");

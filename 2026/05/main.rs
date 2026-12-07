@@ -1,6 +1,6 @@
 use std::{collections::HashSet, iter::*};
 
-use aoc::{digits, from_digits, Itertools};
+use aoc::{Itertools, digits, from_digits};
 
 #[derive(
     parse_display::Display, parse_display::FromStr, Debug, Copy, Clone, PartialEq, Eq, Hash,
@@ -32,11 +32,7 @@ fn operation(b: Button, n: u64) -> u64 {
         Button::Replace(x, y) => from_digits(digits(n, 10).map(|d| if d == x { y } else { d }), 10),
         Button::Append(x) => n * 10 + x,
     };
-    if nn > 9999 {
-        n
-    } else {
-        nn
-    }
+    if nn > 9999 { n } else { nn }
 }
 
 fn calculate(btns: &[Button]) -> u64 {

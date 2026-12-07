@@ -3,7 +3,7 @@ use std::{
     iter::*,
 };
 
-use aoc::{point_add, Grid, GridDrawer};
+use aoc::{Grid, GridDrawer, point_add};
 
 type ParsedItem = Vec<char>;
 type Parsed = Vec<ParsedItem>;

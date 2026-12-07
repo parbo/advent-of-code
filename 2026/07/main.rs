@@ -19,13 +19,16 @@ type ParsedItem = Location;
 type Parsed = Vec<ParsedItem>;
 
 fn find(
-    data: &HashMap<String, Location>,
+    data: &HashMap<String, Vec<Location>>,
     seen: &mut HashSet<String>,
     needle: &str,
 ) -> Option<Point> {
-    if let Some(nl) = data.get(needle) {
-        if seen.insert(needle.to_string()) {
-            match nl {
+    if let Some(nls) = data.get(needle)
+        && seen.insert(needle.to_string())
+    {
+        dbg!(needle, nls);
+        for nl in nls {
+            if let Some(p) = match nl {
                 Location::At(_, x, y) => Some([*x, *y]),
                 Location::From(_, x, y, b) => {
                     find(data, seen, b).map(|bloc| [bloc[0] + x, bloc[1] + y])
@@ -43,70 +46,77 @@ fn find(
                         None
                     }
                 }
+            } {
+                return Some(p);
             }
-        } else {
-            None
         }
-    } else {
-        None
     }
+    None
 }
 
-fn make_locmap(data: &Parsed) -> HashMap<String, Location> {
+fn add_loc(locmap: &mut HashMap<String, Vec<Location>>, a: &str, loc: Location) {
+    locmap
+        .entry(a.to_string())
+        .or_insert_with(|| vec![])
+        .push(loc);
+}
+
+fn make_locmap(data: &Parsed) -> HashMap<String, Vec<Location>> {
     let mut locmap = HashMap::new();
     for d in data {
         match d {
             Location::At(a, _, _) => {
-                locmap.insert(a.clone(), d.clone());
+                add_loc(&mut locmap, a, d.clone());
             }
             Location::From(a, x, y, b) => {
-                locmap.insert(a.clone(), d.clone());
-                locmap
-                    .entry(b.clone())
-                    .or_insert_with(|| Location::From(b.clone(), -x, -y, a.clone()));
+                add_loc(&mut locmap, a, d.clone());
+                add_loc(&mut locmap, b, Location::From(b.clone(), -x, -y, a.clone()));
             }
             Location::Between(a, _, _) => {
-                locmap.insert(a.clone(), d.clone());
+                add_loc(&mut locmap, a, d.clone());
             }
         };
     }
     locmap
 }
 
-fn find1(locmap: &HashMap<String, Location>) -> PointDisplay {
+fn find1(locmap: &HashMap<String, Vec<Location>>) -> PointDisplay {
     let mut seen = HashSet::new();
     find(&locmap, &mut seen, "SHOVEL").unwrap().into()
 }
 
-fn find2(locmap: &HashMap<String, Location>) -> PointDisplay {
+fn find2(locmap: &HashMap<String, Vec<Location>>) -> PointDisplay {
     let mut lm = locmap.clone();
-    loop {
-        let mut changed = false;
-        let keys = lm
-            .iter()
-            .filter_map(|x| {
-                if matches!(x.1, Location::At(_, _, _)) {
-                    None
-                } else {
-                    Some(x.0.clone())
-                }
-            })
-            .collect::<Vec<String>>();
-        dbg!(keys.len());
-        for k in keys {
-            let mut seen = HashSet::new();
-            if let Some(p) = find(&lm, &mut seen, &k) {
-                changed = true;
-                dbg!("before", &lm[&k]);
-                lm.entry(k.clone())
-                    .and_modify(|x| *x = Location::At(k.clone(), p[0], p[1]));
-                dbg!("after", &lm[&k]);
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
+    // loop {
+    //     let mut changed = false;
+    //     let keys = lm
+    //         .iter()
+    //         .filter_map(|x| {
+    //             if matches!(x.1, Location::At(_, _, _)) {
+    //                 None
+    //             } else {
+    //                 Some(x.0.clone())
+    //             }
+    //         })
+    //         .collect::<Vec<String>>();
+    //     for k in keys {
+    //         let mut seen = HashSet::new();
+    //         if let Some(p) = find(&lm, &mut seen, &k) {
+    //             changed = true;
+    //             lm.entry(k.clone())
+    //                 .and_modify(|x| *x = Location::At(k.clone(), p[0], p[1]));
+    //         }
+    //     }
+    //     if !changed {
+    //         break;
+    //     }
+    // }
+
+    println!("================================================================");
+    println!("================================================================");
+    println!("================================================================");
+    println!("================================================================");
+    println!("================================================================");
 
     let mut seen = HashSet::new();
     find(&lm, &mut seen, "X").unwrap().into()

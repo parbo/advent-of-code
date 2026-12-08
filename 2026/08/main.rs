@@ -25,29 +25,33 @@ fn part2(data: &Parsed) -> String {
     let mut rep = 0;
     let mut offset = 0;
     'outer: while seed.len() < e {
-        'inner: for offs in 0..seed.len() {
-            for i in 10..seed.len() {
-                if offs + i >= seed.len() {
-                    break 'inner;
-                }
-                if let Some(p) = seed[(offs + i)..]
-                    .windows(i)
-                    .position(|window| window == &seed[offs..(offs + i)])
-                {
-                    offset = offs;
-                    pos = p;
-                    rep = i;
-                    break 'outer;
-                }
-            }
-        }
+        // 'inner: for offs in 0..seed.len() {
+        //     for i in 10..seed.len() {
+        //         if offs + i >= seed.len() {
+        //             break 'inner;
+        //         }
+        //         if let Some(p) = seed[(offs + i)..]
+        //             .windows(i)
+        //             .position(|window| window == &seed[offs..(offs + i)])
+        //         {
+        //             offset = offs;
+        //             pos = p;
+        //             rep = i;
+        //             break 'outer;
+        //         }
+        //     }
+        // }
+        pos = seed.len();
         for i in (0..n).rev() {
             seed.push(seed[n + i - 1]);
         }
-        dbg!(&seed.len());
+        dbg!(n, &seed[pos..].iter().collect::<String>());
         n += 1;
+        if seed.len() > 5000 {
+            break;
+        }
     }
-    dbg!(n, offset, pos, rep, seed);
+    //    dbg!(n, offset, pos, rep, seed);
     //    seed[s..e].iter().collect()
     "123".into()
 }
@@ -79,5 +83,10 @@ mod tests {
     #[test]
     fn test_part1() {
         assert_eq!(part1(&parse(&example())), "dceacbed");
+    }
+
+    #[test]
+    fn test_part2() {
+        assert_eq!(part2(&parse(&example())), "edebcaac");
     }
 }

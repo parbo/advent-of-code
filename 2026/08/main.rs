@@ -1,59 +1,53 @@
-use std::{collections::HashMap, iter::*};
+use std::iter::*;
 
 type Parsed = (Vec<char>, usize, usize);
 
-fn part1(data: &Parsed) -> String {
-    let mut seed = data.0.clone();
-    let mut n = 1;
-    let s = data.1 - 1;
-    let e = s + data.2;
-    while seed.len() < e {
-        for i in (0..n).rev() {
-            seed.push(seed[n + i - 1]);
+fn find(ranges: &[(usize, usize, usize, usize)], seed: &[char], pos: usize) -> char {
+    if pos < seed.len() {
+        return seed[pos];
+    }
+    let ix = match ranges.binary_search_by(|x| x.0.cmp(&pos)) {
+        Ok(ix) => ix,
+        Err(mut ix) => {
+            assert!(ix <= ranges.len());
+            if ix == ranges.len() {
+                ix -= 1;
+            }
+            while ix > 0 && !(pos >= ranges[ix].0 && pos < ranges[ix].1) {
+                ix -= 1;
+            }
+            ix
         }
+    };
+    let (to_s, _, _, from_e) = ranges[ix];
+    let np = from_e - (pos - to_s);
+    find(ranges, seed, np)
+}
+
+fn password(seed: &[char], p: usize, len: usize) -> String {
+    let mut n = 1;
+    let s = p - 1;
+    let e = s + len;
+    let mut pos = seed.len();
+    let mut ranges = vec![(0, seed.len(), 0, seed.len())];
+    while pos < e {
+        ranges.push((pos, pos + n, n - 1, n + n - 1 - 1));
+        pos += n;
         n += 1;
     }
-    seed[s..e].iter().collect()
+    let mut pw = vec![];
+    for i in s..e {
+        pw.push(find(&ranges, seed, i));
+    }
+    pw.iter().collect()
+}
+
+fn part1(data: &Parsed) -> String {
+    password(&data.0, data.1, data.2)
 }
 
 fn part2(data: &Parsed) -> String {
-    let mut seed = data.0.clone();
-    let mut n = 1;
-    let s = 100000000000000 + data.1 - 1;
-    let e = s + data.2;
-    let mut pos = 0;
-    let mut rep = 0;
-    let mut offset = 0;
-    'outer: while seed.len() < e {
-        // 'inner: for offs in 0..seed.len() {
-        //     for i in 10..seed.len() {
-        //         if offs + i >= seed.len() {
-        //             break 'inner;
-        //         }
-        //         if let Some(p) = seed[(offs + i)..]
-        //             .windows(i)
-        //             .position(|window| window == &seed[offs..(offs + i)])
-        //         {
-        //             offset = offs;
-        //             pos = p;
-        //             rep = i;
-        //             break 'outer;
-        //         }
-        //     }
-        // }
-        pos = seed.len();
-        for i in (0..n).rev() {
-            seed.push(seed[n + i - 1]);
-        }
-        dbg!(n, &seed[pos..].iter().collect::<String>());
-        n += 1;
-        if seed.len() > 5000 {
-            break;
-        }
-    }
-    //    dbg!(n, offset, pos, rep, seed);
-    //    seed[s..e].iter().collect()
-    "123".into()
+    password(&data.0, 100000000000000 + data.1, data.2)
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -83,6 +77,12 @@ mod tests {
     #[test]
     fn test_part1() {
         assert_eq!(part1(&parse(&example())), "dceacbed");
+    }
+
+    #[test]
+    fn test_pw() {
+        let (seed, p, len) = parse(&example());
+        assert_eq!(password(&seed, p, len), "dceacbed");
     }
 
     #[test]

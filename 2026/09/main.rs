@@ -1,21 +1,6 @@
-use std::{
-    collections::{BinaryHeap, HashSet},
-    iter::*,
-};
+use std::{collections::VecDeque, iter::*};
 
-use aoc::{
-    DIRECTION_OPPOSITE, DIRECTIONS, EAST, Grid, GridDrawer, NORTH, Point, SOUTH, WEST, point_add,
-};
-
-// #[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
-// #[display("{thing}: {al}-{ah} or {bl}-{bh}")]
-// struct Rule {
-//     thing: String,
-//     al: i64,
-//     ah: i64,
-//     bl: i64,
-//     bh: i64,
-// }
+use aoc::{DIRECTION_OPPOSITE, DIRECTIONS, EAST, Grid, NORTH, Point, SOUTH, WEST, point_add};
 
 type ParsedItem = Vec<char>;
 type Parsed = Vec<ParsedItem>;
@@ -26,16 +11,6 @@ fn connectable(c: char, dir: Point) -> bool {
         EAST => ['-', '7', 'J'].contains(&c),
         SOUTH => ['|', 'L', 'J'].contains(&c),
         WEST => ['-', 'F', 'L'].contains(&c),
-        _ => panic!(),
-    }
-}
-
-fn unconnectable(c: char, dir: Point) -> bool {
-    match dir {
-        NORTH => ['#', 'L', 'J', '-'].contains(&c),
-        EAST => ['#', 'L', 'F', '|'].contains(&c),
-        SOUTH => ['#', 'F', '7', '-'].contains(&c),
-        WEST => ['#', 'J', '7', '|'].contains(&c),
         _ => panic!(),
     }
 }
@@ -59,102 +34,106 @@ fn cost(data: &Parsed) -> i64 {
     tot
 }
 
-fn deduce(data: &Parsed) -> Parsed {
-    let mut g = data.clone();
-    // let mut gd = aoc::PrintGridDrawer::new(|c| c);
-    loop {
-        let mut changed = false;
-        for p in g.points() {
-            if let Some('.') = g.get_value(p) {
-                let v = (
-                    g.get_value(point_add(p, NORTH)),
-                    g.get_value(point_add(p, EAST)),
-                    g.get_value(point_add(p, SOUTH)),
-                    g.get_value(point_add(p, WEST)),
-                );
-                if let Some(c) = match v {
-                    (None, None, Some(_), Some(_)) => Some('7'),
-                    (None, Some(x), Some(_), Some(_)) if unconnectable(x, EAST) => Some('7'),
-                    (Some(x), None, Some(_), Some(_)) if unconnectable(x, NORTH) => Some('7'),
-                    (Some(x), Some(y), Some(_), Some(_))
-                        if unconnectable(x, NORTH) && unconnectable(y, EAST) =>
-                    {
-                        Some('7')
-                    }
-                    (Some(_), None, None, Some(_)) => Some('J'),
-                    (Some(_), Some(x), None, Some(_)) if unconnectable(x, EAST) => Some('J'),
-                    (Some(_), None, Some(x), Some(_)) if unconnectable(x, SOUTH) => Some('J'),
-                    (Some(_), Some(x), Some(y), Some(_))
-                        if unconnectable(x, EAST) && unconnectable(y, SOUTH) =>
-                    {
-                        Some('J')
-                    }
-                    (Some(_), Some(_), None, None) => Some('L'),
-                    (Some(_), Some(_), Some(x), None) if unconnectable(x, SOUTH) => Some('L'),
-                    (Some(_), Some(_), None, Some(x)) if unconnectable(x, WEST) => Some('L'),
-                    (Some(_), Some(_), Some(y), Some(x))
-                        if unconnectable(y, SOUTH) && unconnectable(x, WEST) =>
-                    {
-                        Some('L')
-                    }
-                    (None, Some(_), Some(_), None) => Some('F'),
-                    (Some(x), Some(_), Some(_), None) if unconnectable(x, NORTH) => Some('F'),
-                    (None, Some(_), Some(_), Some(x)) if unconnectable(x, WEST) => Some('F'),
-                    (Some(y), Some(_), Some(_), Some(x))
-                        if unconnectable(y, NORTH) && unconnectable(x, WEST) =>
-                    {
-                        Some('F')
-                    }
-                    (Some(x), _, Some(y), _)
-                        if unconnectable(x, NORTH) && unconnectable(y, SOUTH) =>
-                    {
-                        Some('-')
-                    }
-                    (None, _, Some(y), _) if unconnectable(y, SOUTH) => Some('-'),
-                    (Some(x), _, None, _) if unconnectable(x, NORTH) => Some('-'),
-                    (_, Some(x), _, Some(y))
-                        if unconnectable(x, EAST) && unconnectable(y, WEST) =>
-                    {
-                        Some('|')
-                    }
-                    (_, None, _, Some(y)) if unconnectable(y, WEST) => Some('|'),
-                    (_, Some(x), _, None) if unconnectable(x, EAST) => Some('|'),
-                    (Some(x), Some(y), _, _) if connectable(x, NORTH) && connectable(y, EAST) => {
-                        Some('L')
-                    }
-                    (_, Some(x), Some(y), _) if connectable(x, EAST) && connectable(y, SOUTH) => {
-                        Some('F')
-                    }
-                    (_, _, Some(x), Some(y)) if connectable(x, SOUTH) && connectable(y, WEST) => {
-                        Some('7')
-                    }
-                    (Some(x), _, _, Some(y)) if connectable(x, NORTH) && connectable(y, WEST) => {
-                        Some('J')
-                    }
-                    (_, Some(x), _, Some(y)) if connectable(x, EAST) && connectable(y, WEST) => {
-                        Some('-')
-                    }
-                    (Some(x), _, Some(y), _) if connectable(x, NORTH) && connectable(y, SOUTH) => {
-                        Some('|')
-                    }
-                    _ => None,
-                } {
-                    g.set_value(p, c);
-                    // gd.draw(&g);
-                    // println!();
-                    changed = true;
+fn propagate(data: &mut Parsed, starts: impl IntoIterator<Item = Point>) -> Option<()> {
+    let mut pending = starts.into_iter().collect::<VecDeque<_>>();
+    while let Some(p) = pending.pop_front() {
+        let Some(current) = data.get_value(p) else {
+            continue;
+        };
+        match current {
+            '.' => {
+                let forced = {
+                    let mut candidates = ['F', 'J', 'L', '7', '|', '-']
+                        .into_iter()
+                        .filter(|&c| allowed(data, c, p));
+                    let first = candidates.next()?;
+                    candidates.next().is_none().then_some(first)
+                };
+                if let Some(c) = forced {
+                    data.set_value(p, c);
+                    // Only neighbors can gain constraints from this placement.
+                    pending.extend(DIRECTIONS.map(|dir| point_add(p, dir)));
                 }
             }
-        }
-        if !changed {
-            break;
+            '#' => {}
+            c if !allowed(data, c, p) => return None,
+            _ => {}
         }
     }
-    g
+    Some(())
+}
+
+fn deduce(data: &Parsed) -> Option<Parsed> {
+    let mut g = data.clone();
+    let points = g.points();
+    propagate(&mut g, points)?;
+    Some(g)
+}
+
+// Use every edge that could still connect two cells, respecting fixed pipes.
+// A spanning loop requires this graph to be connected and have no bridges.
+// These are necessary conditions, not a guarantee of a valid completion.
+fn can_form_single_loop(data: &Parsed) -> bool {
+    let width = data.first().map_or(0, Vec::len);
+    let height = data.len();
+    let total = data.iter().flatten().filter(|&&c| c != '#').count();
+    let Some(root) = data.points().find(|&p| data.get_value(p) != Some('#')) else {
+        return true;
+    };
+    let root = root[1] as usize * width + root[0] as usize;
+    let mut discovered = vec![0usize; width * height];
+    let mut low = discovered.clone();
+    let mut count = 1;
+    // Iterative Tarjan traversal: low[v] is the earliest discovered vertex
+    // reachable from v's DFS subtree without retracing its parent edge.
+    discovered[root] = 1;
+    low[root] = 1;
+    let mut stack = vec![(root, usize::MAX, 0usize)];
+    while let Some(&(v, parent, direction)) = stack.last() {
+        if direction == 4 {
+            stack.pop();
+            if parent != usize::MAX {
+                // This is the only possible connection between two regions.
+                // A single cycle cannot cover both sides of such a bridge.
+                if low[v] > discovered[parent] {
+                    return false;
+                }
+                low[parent] = low[parent].min(low[v]);
+            }
+            continue;
+        }
+        stack.last_mut().unwrap().2 += 1;
+        let p = [(v % width) as i64, (v / width) as i64];
+        let dir = DIRECTIONS[direction];
+        let c = data[p[1] as usize][p[0] as usize];
+        if c != '.' && !connectable(c, [-dir[0], -dir[1]]) {
+            continue;
+        }
+        let q = point_add(p, dir);
+        let Some(nc) = data.get_value(q) else {
+            continue;
+        };
+        if nc == '#' || (nc != '.' && !connectable(nc, dir)) {
+            continue;
+        }
+        let u = q[1] as usize * width + q[0] as usize;
+        if u == parent {
+            continue;
+        }
+        if discovered[u] == 0 {
+            count += 1;
+            discovered[u] = count;
+            low[u] = count;
+            stack.push((u, v, 0));
+        } else {
+            low[v] = low[v].min(discovered[u]);
+        }
+    }
+    count == total
 }
 
 fn part1(data: &Parsed) -> i64 {
-    let g = deduce(data);
+    let g = deduce(data).expect("Input contains contradictory pipe constraints");
     cost(&g)
 }
 
@@ -209,19 +188,6 @@ fn allowed(data: &Parsed, c: char, p: Point) -> bool {
     })
 }
 
-fn to_graphic(c: char) -> char {
-    match c {
-        'F' => '┌',
-        'L' => '└',
-        'J' => '┘',
-        '7' => '┐',
-        '|' => '│',
-        '-' => '─',
-        '.' => '·',
-        other => other,
-    }
-}
-
 fn path_len(data: &Parsed, c: char, p: Point) -> Option<(i64, Point)> {
     match c {
         '|' | 'J' | 'L' => walk(data, p, point_add(p, NORTH), NORTH, 1),
@@ -232,61 +198,37 @@ fn path_len(data: &Parsed, c: char, p: Point) -> Option<(i64, Point)> {
 }
 
 fn part2(data: &Parsed) -> i64 {
-    let mut todo = BinaryHeap::new();
-    let g = deduce(data);
-    for p in g.points() {
-        if let Some('.') = g.get_value(p) {
-            todo.push((0, g.clone(), p));
-            break;
-        }
-    }
-    let mut best = 0;
-    let mut best_g = None;
-    let mut last = 0;
-    // let mut seen = HashSet::new();
-    let mut gd = aoc::PrintGridDrawer::new(to_graphic);
-    println!();
-    // gd.draw(&g);
-    let mut cnt = 0;
-    println!();
-    while let Some((pl, current, p)) = todo.pop() {
-        if pl != last {
-            // dbg!(pl);
-            last = pl;
-        }
-        if let Some('.') = current.get_value(p) {
-            for c in ['F', 'J', 'L', '7', '|', '-'] {
-                if !allowed(&current, c, p) {
-                    continue;
-                }
-                let mut new_curr = current.clone();
-                new_curr.set_value(p, c);
-                new_curr = deduce(&new_curr);
-                if let Some((new_pl, next_p)) = path_len(&new_curr, c, p)
-                    && new_pl > 0
-                // && seen.insert((new_curr.clone(), next_p))
-                {
-                    cnt += 1;
-                    // gd.draw(&new_curr);
-                    // println!("{:?}, {:?}, {:?}, {:?}", pl, p, new_pl, next_p);
-                    todo.push((new_pl, new_curr, next_p));
-                }
+    let g = deduce(data).expect("Input contains contradictory pipe constraints");
+    assert!(
+        can_form_single_loop(&g),
+        "Input cannot form one loop covering every pipe cell"
+    );
+    let Some(start) = g.points().find(|&p| g.get_value(p) == Some('.')) else {
+        return cost(&g);
+    };
+    let mut todo = vec![(g, start)];
+    while let Some((current, p)) = todo.pop() {
+        for c in ['F', 'J', 'L', '7', '|', '-'] {
+            if !allowed(&current, c, p) {
+                continue;
+            }
+            let mut next = current.clone();
+            next.set_value(p, c);
+            let affected = once(p).chain(DIRECTIONS.map(|dir| point_add(p, dir)));
+            if propagate(&mut next, affected).is_none() || !can_form_single_loop(&next) {
+                continue;
+            }
+            if next.points().all(|p| next.get_value(p) != Some('.')) {
+                return cost(&next);
+            }
+            if let Some((_, endpoint)) = path_len(&next, c, p)
+                && next.get_value(endpoint) == Some('.')
+            {
+                todo.push((next, endpoint));
             }
         }
-        if current.points().all(|p| current.get_value(p) != Some('.')) && pl > best {
-            best = pl;
-            println!("{}, {}", pl, cost(&current));
-            best_g = Some(current);
-        }
-        // if cnt > 10 {
-        //     break;
-        // }
     }
-    dbg!(best);
-    let mut gd = aoc::PrintGridDrawer::new(|c| c);
-    let g = best_g.unwrap();
-    gd.draw(&g);
-    cost(&g)
+    panic!("No single loop covers every pipe cell");
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -303,6 +245,94 @@ mod tests {
 
     fn small_grid(rows: &[&str]) -> Parsed {
         parse(&rows.iter().map(|row| row.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn test_single_loop_rejects_a_closed_component_with_unknown_cells_outside() {
+        let grid = small_grid(&["F7..", "LJ..", "....", "...."]);
+        assert!(!can_form_single_loop(&grid));
+    }
+
+    #[test]
+    fn test_single_loop_rejects_multiple_completed_loops() {
+        let grid = small_grid(&["F7F7", "LJLJ"]);
+        assert!(!can_form_single_loop(&grid));
+    }
+
+    #[test]
+    fn test_single_loop_allows_open_paths_and_one_complete_loop() {
+        let open = small_grid(&["F..7", "...|", "..||", "LJLJ"]);
+        assert!(can_form_single_loop(&open));
+        let complete = small_grid(&["F-7", "|#|", "L-J"]);
+        assert!(can_form_single_loop(&complete));
+        assert_eq!(part2(&complete), cost(&complete));
+    }
+
+    #[test]
+    fn test_single_loop_rejects_connected_regions_joined_by_a_bridge() {
+        // Both rooms are reachable, but a loop would have to cross the
+        // connecting corridor twice to visit both of them.
+        let grid = small_grid(&["..##..", "......", "..##.."]);
+        assert!(!can_form_single_loop(&grid));
+    }
+
+    #[test]
+    fn test_incremental_propagation_matches_full_deduction() {
+        let base = small_grid(&["F..7", "...|", "..||", "LJLJ"]);
+        assert_eq!(deduce(&base), Some(base.clone()));
+        for p in base.points() {
+            if base.get_value(p) != Some('.') {
+                continue;
+            }
+            for c in ['F', 'J', 'L', '7', '|', '-'] {
+                if !allowed(&base, c, p) {
+                    continue;
+                }
+                let mut guessed = base.clone();
+                guessed.set_value(p, c);
+                let expected = deduce(&guessed);
+                let mut actual = guessed;
+                let affected = once(p).chain(DIRECTIONS.map(|dir| point_add(p, dir)));
+                let result = propagate(&mut actual, affected).map(|()| actual);
+                assert_eq!(result, expected, "{c} at {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_deduce_fills_forced_tiles_until_stable() {
+        let grid = small_grid(&["...", ".#.", "..."]);
+        let expected = small_grid(&["F-7", "|#|", "L-J"]);
+        assert_eq!(deduce(&grid), Some(expected.clone()));
+        assert_eq!(deduce(&expected), Some(expected));
+        assert_eq!(grid, small_grid(&["...", ".#.", "..."]));
+    }
+
+    #[test]
+    fn test_deduce_leaves_ambiguous_tiles_unknown() {
+        let grid = small_grid(&["F..7", "...|", "..||", "LJLJ"]);
+        assert_eq!(deduce(&grid), Some(grid));
+    }
+
+    #[test]
+    fn test_deduce_rejects_a_contradiction_after_an_allowed_guess() {
+        let mut grid = small_grid(&["F..7", "...|", "..||", "LJLJ"]);
+        assert_eq!(deduce(&grid), Some(grid.clone()));
+        assert!(allowed(&grid, 'L', [1, 1]));
+        grid.set_value([1, 1], 'L');
+        assert_eq!(deduce(&grid), None);
+    }
+
+    #[test]
+    fn test_deduce_rejects_an_unknown_tile_with_no_candidates() {
+        let grid = small_grid(&["###", "#.#", "###"]);
+        assert_eq!(deduce(&grid), None);
+    }
+
+    #[test]
+    fn test_deduce_rejects_conflicting_fixed_tiles() {
+        let grid = small_grid(&["F-7", "|#|", "L-L"]);
+        assert_eq!(deduce(&grid), None);
     }
 
     #[test]

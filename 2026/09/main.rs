@@ -1,4 +1,7 @@
-use std::iter::*;
+use std::{
+    collections::{BinaryHeap, HashSet},
+    iter::*,
+};
 
 use aoc::{EAST, Grid, GridDrawer, NORTH, Point, SOUTH, WEST, point_add};
 
@@ -153,8 +156,80 @@ fn part1(data: &Parsed) -> i64 {
     cost(&g)
 }
 
-fn part2(_: &Parsed) -> i64 {
-    0
+fn walk(data: &Parsed, p: Point, dir: Point, d: i64) -> Option<(i64, Point)> {
+    if let Some(v) = data.get_value(p) {
+        if let Some(nd) = match (v, dir) {
+            ('.', _) => None,
+            ('#', _) => return None,
+            ('F', NORTH) => Some(EAST),
+            ('F', WEST) => Some(SOUTH),
+            ('J', EAST) => Some(NORTH),
+            ('J', SOUTH) => Some(WEST),
+            ('L', WEST) => Some(NORTH),
+            ('L', SOUTH) => Some(EAST),
+            ('7', EAST) => Some(SOUTH),
+            ('7', NORTH) => Some(WEST),
+            ('|', SOUTH) => Some(SOUTH),
+            ('|', NORTH) => Some(NORTH),
+            ('-', EAST) => Some(EAST),
+            ('-', WEST) => Some(WEST),
+            _ => None,
+        } {
+            walk(data, point_add(p, nd), nd, d + 1)
+        } else {
+            Some((d, p))
+        }
+    } else {
+        None
+    }
+}
+
+fn path_len(data: &Parsed, c: char, p: Point) -> Option<(i64, Point)> {
+    match c {
+        '|' | 'J' | 'L' => walk(data, point_add(p, NORTH), NORTH, 1),
+        'F' | '-' => walk(data, point_add(p, EAST), EAST, 1),
+        '7' => walk(data, point_add(p, SOUTH), SOUTH, 0),
+        _ => panic!(),
+    }
+}
+
+fn part2(data: &Parsed) -> i64 {
+    let mut todo = BinaryHeap::new();
+    let g = deduce(data);
+    let next_p = g.points().find(|p| g.get_value(*p) == Some('.')).unwrap();
+    todo.push((0, g, next_p));
+    let mut best = 0;
+    let mut best_g = None;
+    let mut last = 0;
+    let mut seen = HashSet::new();
+    while let Some((pl, current, p)) = todo.pop() {
+        if pl != last {
+            dbg!(pl);
+            last = pl;
+        }
+        if let Some('.') = current.get_value(p) {
+            for c in ['F', 'J', 'L', '7', '|', '-'] {
+                if let Some((new_pl, next_p)) = path_len(&current, c, p)
+                    && new_pl > 0
+                {
+                    let mut new_curr = current.clone();
+                    new_curr.set_value(p, c);
+                    if seen.insert((new_curr.clone(), next_p)) {
+                        todo.push((new_pl, new_curr, next_p));
+                    }
+                }
+            }
+        }
+        if current.points().all(|p| current.get_value(p) != Some('.')) && pl > best {
+            best = pl;
+            best_g = Some(current);
+        }
+    }
+    dbg!(best);
+    let mut gd = aoc::PrintGridDrawer::new(|c| c);
+    let g = best_g.unwrap();
+    gd.draw(&g);
+    cost(&g)
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -201,7 +276,17 @@ mod tests {
     }
 
     #[test]
-    fn test_part1_2() {
+    fn test_lgpart1() {
         assert_eq!(part1(&parse(&example2())), 1853455);
+    }
+
+    #[test]
+    fn test_part2() {
+        assert_eq!(part2(&parse(&example())), 662985);
+    }
+
+    #[test]
+    fn test_lgpart2() {
+        assert_eq!(part2(&parse(&example2())), 2663193);
     }
 }

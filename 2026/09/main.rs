@@ -3,7 +3,9 @@ use std::{
     iter::*,
 };
 
-use aoc::{EAST, Grid, GridDrawer, NORTH, Point, SOUTH, WEST, point_add};
+use aoc::{
+    DIRECTION_OPPOSITE, DIRECTIONS, EAST, Grid, GridDrawer, NORTH, Point, SOUTH, WEST, point_add,
+};
 
 // #[derive(parse_display::Display, parse_display::FromStr, Debug, Clone, PartialEq, Eq, Hash)]
 // #[display("{thing}: {al}-{ah} or {bl}-{bh}")]
@@ -190,11 +192,41 @@ fn walk(data: &Parsed, start: Point, p: Point, dir: Point, d: i64) -> Option<(i6
     }
 }
 
+fn allowed(data: &Parsed, c: char, p: Point) -> bool {
+    let ok = |v: char, dir: Point| connectable(v, dir);
+    DIRECTIONS.iter().all(|dir| {
+        let pp = point_add(p, *dir);
+        let opp = *DIRECTION_OPPOSITE.get(dir).unwrap();
+        if let Some(v) = data.get_value(pp) {
+            if v == '.' {
+                true
+            } else {
+                (ok(v, *dir) && ok(c, opp)) || (!ok(v, *dir) && !ok(c, opp))
+            }
+        } else {
+            !ok(c, opp)
+        }
+    })
+}
+
+fn to_graphic(c: char) -> char {
+    match c {
+        'F' => '┌',
+        'L' => '└',
+        'J' => '┘',
+        '7' => '┐',
+        '|' => '│',
+        '-' => '─',
+        '.' => '·',
+        other => other,
+    }
+}
+
 fn path_len(data: &Parsed, c: char, p: Point) -> Option<(i64, Point)> {
     match c {
         '|' | 'J' | 'L' => walk(data, p, point_add(p, NORTH), NORTH, 1),
         'F' | '-' => walk(data, p, point_add(p, EAST), EAST, 1),
-        '7' => walk(data, p, point_add(p, SOUTH), SOUTH, 0),
+        '7' => walk(data, p, point_add(p, SOUTH), SOUTH, 1),
         _ => panic!(),
     }
 }
@@ -205,33 +237,50 @@ fn part2(data: &Parsed) -> i64 {
     for p in g.points() {
         if let Some('.') = g.get_value(p) {
             todo.push((0, g.clone(), p));
+            break;
         }
     }
     let mut best = 0;
     let mut best_g = None;
     let mut last = 0;
-    let mut seen = HashSet::new();
+    // let mut seen = HashSet::new();
+    let mut gd = aoc::PrintGridDrawer::new(to_graphic);
+    println!();
+    // gd.draw(&g);
+    let mut cnt = 0;
+    println!();
     while let Some((pl, current, p)) = todo.pop() {
         if pl != last {
-            dbg!(pl);
+            // dbg!(pl);
             last = pl;
         }
         if let Some('.') = current.get_value(p) {
             for c in ['F', 'J', 'L', '7', '|', '-'] {
+                if !allowed(&current, c, p) {
+                    continue;
+                }
                 let mut new_curr = current.clone();
                 new_curr.set_value(p, c);
+                new_curr = deduce(&new_curr);
                 if let Some((new_pl, next_p)) = path_len(&new_curr, c, p)
                     && new_pl > 0
-                    && seen.insert((new_curr.clone(), next_p))
+                // && seen.insert((new_curr.clone(), next_p))
                 {
+                    cnt += 1;
+                    // gd.draw(&new_curr);
+                    // println!("{:?}, {:?}, {:?}, {:?}", pl, p, new_pl, next_p);
                     todo.push((new_pl, new_curr, next_p));
                 }
             }
         }
         if current.points().all(|p| current.get_value(p) != Some('.')) && pl > best {
             best = pl;
+            println!("{}, {}", pl, cost(&current));
             best_g = Some(current);
         }
+        // if cnt > 10 {
+        //     break;
+        // }
     }
     dbg!(best);
     let mut gd = aoc::PrintGridDrawer::new(|c| c);
@@ -251,6 +300,110 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn small_grid(rows: &[&str]) -> Parsed {
+        parse(&rows.iter().map(|row| row.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn test_allowed_respects_boundaries_with_unknown_neighbors() {
+        let grid = small_grid(&["...", "...", "..."]);
+        let cases = [
+            ([0, 0], "F"),
+            ([1, 0], "F7-"),
+            ([2, 0], "7"),
+            ([0, 1], "FL|"),
+            ([1, 1], "F7LJ|-"),
+            ([2, 1], "7J|"),
+            ([0, 2], "L"),
+            ([1, 2], "LJ-"),
+            ([2, 2], "J"),
+        ];
+        for (p, candidates) in cases {
+            for c in ['F', '7', 'L', 'J', '|', '-'] {
+                assert_eq!(allowed(&grid, c, p), candidates.contains(c), "{c} at {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_allowed_rejects_connections_into_walls() {
+        for (wall, candidates) in [
+            ([1, 0], "F7-"),
+            ([2, 1], "7J|"),
+            ([1, 2], "LJ-"),
+            ([0, 1], "FL|"),
+        ] {
+            let mut grid = small_grid(&["...", "...", "..."]);
+            grid.set_value(wall, '#');
+            for c in ['F', '7', 'L', 'J', '|', '-'] {
+                assert_eq!(
+                    allowed(&grid, c, [1, 1]),
+                    candidates.contains(c),
+                    "{c}, wall at {wall:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_allowed_requires_mutual_connections_on_a_completed_loop() {
+        let grid = small_grid(&["F-7", "|#|", "L-J"]);
+        for p in grid.points() {
+            let existing = grid.get_value(p).unwrap();
+            if existing == '#' {
+                continue;
+            }
+            for c in ['F', '7', 'L', 'J', '|', '-'] {
+                assert_eq!(
+                    allowed(&grid, c, p),
+                    c == existing,
+                    "{c} at {p:?}, existing {existing}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_walk_stops_at_an_unknown_tile_after_turning() {
+        let grid = small_grid(&["F-7", "##|", "..J"]);
+        assert_eq!(walk(&grid, [0, 0], [1, 0], EAST, 1), Some((5, [1, 2])));
+    }
+
+    #[test]
+    fn test_walk_counts_a_closed_loop_from_every_tile_in_both_directions() {
+        let grid = small_grid(&["F-7", "|#|", "L-J"]);
+        let cases = [
+            ([0, 0], [EAST, SOUTH]),
+            ([1, 0], [EAST, WEST]),
+            ([2, 0], [WEST, SOUTH]),
+            ([0, 1], [NORTH, SOUTH]),
+            ([2, 1], [NORTH, SOUTH]),
+            ([0, 2], [NORTH, EAST]),
+            ([1, 2], [WEST, EAST]),
+            ([2, 2], [NORTH, WEST]),
+        ];
+        for (start, directions) in cases {
+            for dir in directions {
+                assert_eq!(
+                    walk(&grid, start, point_add(start, dir), dir, 1),
+                    Some((8, start)),
+                    "start {start:?}, direction {dir:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_walk_path_len_counts_the_same_loop_from_every_tile() {
+        let grid = small_grid(&["F-7", "|#|", "L-J"]);
+        for p in grid.points() {
+            let c = grid.get_value(p).unwrap();
+            if c != '#' {
+                assert_eq!(path_len(&grid, c, p), Some((8, p)), "start {p:?}, tile {c}");
+            }
+        }
+    }
 
     fn example() -> Vec<String> {
         vec![

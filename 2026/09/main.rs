@@ -202,8 +202,11 @@ fn path_len(data: &Parsed, c: char, p: Point) -> Option<(i64, Point)> {
 fn part2(data: &Parsed) -> i64 {
     let mut todo = BinaryHeap::new();
     let g = deduce(data);
-    let next_p = g.points().find(|p| g.get_value(*p) == Some('.')).unwrap();
-    todo.push((0, g, next_p));
+    for p in g.points() {
+        if let Some('.') = g.get_value(p) {
+            todo.push((0, g.clone(), p));
+        }
+    }
     let mut best = 0;
     let mut best_g = None;
     let mut last = 0;
@@ -215,14 +218,13 @@ fn part2(data: &Parsed) -> i64 {
         }
         if let Some('.') = current.get_value(p) {
             for c in ['F', 'J', 'L', '7', '|', '-'] {
-                if let Some((new_pl, next_p)) = path_len(&current, c, p)
+                let mut new_curr = current.clone();
+                new_curr.set_value(p, c);
+                if let Some((new_pl, next_p)) = path_len(&new_curr, c, p)
                     && new_pl > 0
+                    && seen.insert((new_curr.clone(), next_p))
                 {
-                    let mut new_curr = current.clone();
-                    new_curr.set_value(p, c);
-                    if seen.insert((new_curr.clone(), next_p)) {
-                        todo.push((new_pl, new_curr, next_p));
-                    }
+                    todo.push((new_pl, new_curr, next_p));
                 }
             }
         }

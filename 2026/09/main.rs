@@ -156,9 +156,15 @@ fn part1(data: &Parsed) -> i64 {
     cost(&g)
 }
 
-fn walk(data: &Parsed, p: Point, dir: Point, d: i64) -> Option<(i64, Point)> {
+fn walk(data: &Parsed, start: Point, p: Point, dir: Point, d: i64) -> Option<(i64, Point)> {
     if let Some(v) = data.get_value(p) {
-        if let Some(nd) = match (v, dir) {
+        if start == p {
+            if connectable(v, dir) {
+                Some((d, p))
+            } else {
+                None
+            }
+        } else if let Some(nd) = match (v, dir) {
             ('.', _) => None,
             ('#', _) => return None,
             ('F', NORTH) => Some(EAST),
@@ -175,7 +181,7 @@ fn walk(data: &Parsed, p: Point, dir: Point, d: i64) -> Option<(i64, Point)> {
             ('-', WEST) => Some(WEST),
             _ => None,
         } {
-            walk(data, point_add(p, nd), nd, d + 1)
+            walk(data, start, point_add(p, nd), nd, d + 1)
         } else {
             Some((d, p))
         }
@@ -186,9 +192,9 @@ fn walk(data: &Parsed, p: Point, dir: Point, d: i64) -> Option<(i64, Point)> {
 
 fn path_len(data: &Parsed, c: char, p: Point) -> Option<(i64, Point)> {
     match c {
-        '|' | 'J' | 'L' => walk(data, point_add(p, NORTH), NORTH, 1),
-        'F' | '-' => walk(data, point_add(p, EAST), EAST, 1),
-        '7' => walk(data, point_add(p, SOUTH), SOUTH, 0),
+        '|' | 'J' | 'L' => walk(data, p, point_add(p, NORTH), NORTH, 1),
+        'F' | '-' => walk(data, p, point_add(p, EAST), EAST, 1),
+        '7' => walk(data, p, point_add(p, SOUTH), SOUTH, 0),
         _ => panic!(),
     }
 }

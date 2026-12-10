@@ -2,9 +2,9 @@
 
 use crate::collections::FxHashMap;
 use crate::font::SMALLFONT;
-use crate::geometry::{plot_line, point_add, Point};
+use crate::geometry::{neighbors, plot_line, point_add, Point};
 use image::Rgb;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::marker::PhantomData;
 
 pub fn parse_grid<'a, I, J>(lines: I) -> Vec<Vec<char>>
@@ -84,6 +84,91 @@ where
             curr: Some(extents.0),
         }
     }
+
+    /// Computes shortest four-directional step counts from `start`.
+    ///
+    /// The returned sparse field contains only reachable, passable cells.
+    /// The start has distance zero; a missing or blocked start yields an empty
+    /// field. Each move costs one step. Missing cells cannot be traversed,
+    /// so this works with both dense grids and sparse maps.
+    ///
+    /// Build a field from a goal to obtain distances *to* it, provided movement
+    /// is symmetric. The passability predicate describes cells, not directed
+    /// edges or weighted movement.
+    ///
+    /// ```
+    /// use aoc::{parse_grid, Grid};
+    ///
+    /// let grid = parse_grid(&["...", "##.", "..."]);
+    /// let distances = grid.distance_field([0, 0], |_, &c| c != '#');
+    /// assert_eq!(distances[&[0, 0]], 0);
+    /// assert_eq!(distances[&[0, 2]], 6); // Must walk around the wall.
+    /// assert!(!distances.contains_key(&[0, 1]));
+    /// ```
+    fn distance_field(
+        &self,
+        start: Point,
+        passable: impl FnMut(&Point, &T) -> bool,
+    ) -> FxHashMap<Point, i64>
+    where
+        Self: Sized,
+    {
+        self.distance_field_multi([start], passable)
+    }
+
+    /// Computes shortest step counts from the nearest passable source.
+    ///
+    /// Like [`Grid::distance_field`], but all valid sources start at distance
+    /// zero. Duplicate, missing, and blocked sources are ignored. An empty
+    /// source set yields an empty field.
+    ///
+    /// ```
+    /// use aoc::{parse_grid, Grid};
+    ///
+    /// let grid = parse_grid(&["....."]);
+    /// let distances = grid.distance_field_multi([[0, 0], [4, 0]], |_, _| true);
+    /// assert_eq!(distances[&[1, 0]], 1);
+    /// assert_eq!(distances[&[2, 0]], 2);
+    /// assert_eq!(distances[&[3, 0]], 1);
+    /// ```
+    fn distance_field_multi(
+        &self,
+        starts: impl IntoIterator<Item = Point>,
+        mut passable: impl FnMut(&Point, &T) -> bool,
+    ) -> FxHashMap<Point, i64>
+    where
+        Self: Sized,
+    {
+        let mut distances = FxHashMap::default();
+        let mut todo = VecDeque::new();
+        for start in starts {
+            if distances.contains_key(&start) {
+                continue;
+            }
+            if let Some(value) = self.get_value(start) {
+                if passable(&start, &value) {
+                    distances.insert(start, 0);
+                    todo.push_back(start);
+                }
+            }
+        }
+        while let Some(current) = todo.pop_front() {
+            let distance = distances[&current] + 1;
+            for next in neighbors(current) {
+                if distances.contains_key(&next) {
+                    continue;
+                }
+                if let Some(value) = self.get_value(next) {
+                    if passable(&next, &value) {
+                        distances.insert(next, distance);
+                        todo.push_back(next);
+                    }
+                }
+            }
+        }
+        distances
+    }
+
     fn flip_horizontal(&mut self);
     fn flip_vertical(&mut self);
     fn transpose(&mut self);
@@ -544,6 +629,48 @@ impl Grid<[u8; 3]> for image::RgbImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn distance_fields_follow_corridors_and_exclude_unreachable_cells() {
+        let grid = parse_grid(&["...#.", "##.#.", "...#."]);
+        let distances = grid.distance_field([0, 0], |_, &c| c != '#');
+        assert_eq!(distances.len(), 7);
+        assert_eq!(distances[&[0, 2]], 6);
+        assert!(!distances.contains_key(&[0, 1]));
+        assert!(!distances.contains_key(&[4, 0]));
+        assert!(!distances.contains_key(&[-1, 0]));
+    }
+
+    #[test]
+    fn distance_fields_support_sparse_grids_and_negative_coordinates() {
+        let grid =
+            FxHashMap::from_iter([([-2, 1], '.'), ([-1, 1], '.'), ([0, 1], '.'), ([2, 1], '.')]);
+        let distances = grid.distance_field([-2, 1], |_, _| true);
+        assert_eq!(
+            distances,
+            FxHashMap::from_iter([([-2, 1], 0), ([-1, 1], 1), ([0, 1], 2)])
+        );
+    }
+
+    #[test]
+    fn distance_fields_use_the_nearest_source() {
+        let grid = parse_grid(&["....."]);
+        let distances = grid.distance_field_multi([[0, 0], [4, 0], [0, 0]], |_, _| true);
+        let row: Vec<_> = (0..5).map(|x| distances[&[x, 0]]).collect();
+        assert_eq!(row, [0, 1, 2, 1, 0]);
+    }
+
+    #[test]
+    fn distance_fields_ignore_invalid_sources() {
+        let grid = parse_grid(&["#.."]);
+        assert!(grid.distance_field([0, 0], |_, &c| c != '#').is_empty());
+        assert!(grid.distance_field([-1, 0], |_, _| true).is_empty());
+        assert!(grid.distance_field_multi([], |_, _| true).is_empty());
+        let distances = grid.distance_field_multi([[0, 0], [-1, 0], [1, 0]], |_, &c| c != '#');
+        assert_eq!(distances.len(), 2);
+        assert_eq!(distances[&[1, 0]], 0);
+        assert_eq!(distances[&[2, 0]], 1);
+    }
 
     #[test]
     fn test_flip() {

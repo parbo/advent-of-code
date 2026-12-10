@@ -61,12 +61,11 @@ fn broadcast(grid: &ParsedItem) -> i64 {
                     }
                 })
                 .collect::<Vec<_>>();
-            if !seen.insert(new_robots.clone()) {
-                continue;
+            if seen.insert(new_robots.clone()) {
+                let mut new_instr = instr.clone();
+                new_instr.push(d);
+                todo.push((new_robots, new_instr));
             }
-            let mut new_instr = instr.clone();
-            new_instr.push(d);
-            todo.push((new_robots, new_instr));
         }
     }
     panic!()
@@ -99,5 +98,10 @@ mod tests {
     #[test]
     fn test_part1() {
         assert_eq!(part1(&parse(&example())), 48384);
+    }
+
+    #[test]
+    fn test_part2() {
+        assert_eq!(part2(&parse(&example())), 21 * 16 * 34);
     }
 }

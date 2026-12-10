@@ -1,4 +1,7 @@
-use std::{collections::HashSet, iter::*};
+use std::{
+    collections::{HashSet, VecDeque},
+    iter::*,
+};
 
 use aoc::{DIRECTIONS, Grid, point_add};
 
@@ -40,13 +43,14 @@ fn broadcast(grid: &ParsedItem) -> i64 {
         .points()
         .filter(|p| grid.get_value(*p) == Some('@'))
         .collect::<Vec<_>>();
-    let mut todo = vec![(robots, vec![])];
+    let mut todo = VecDeque::from([(robots, vec![])]);
     let mut seen = HashSet::new();
-    while let Some((rs, instr)) = todo.pop() {
+    while let Some((rs, instr)) = todo.pop_front() {
         // dbg!(&rs, &instr);
-        dbg!(instr.len());
+        // dbg!(instr.len());
         if rs.iter().all(|p| grid.get_value(*p) == Some('S')) {
-            dbg!(&rs, &instr);
+            // dbg!(&rs, &instr);
+            dbg!(instr.len());
             return instr.len() as i64;
         }
         for d in DIRECTIONS {
@@ -64,7 +68,7 @@ fn broadcast(grid: &ParsedItem) -> i64 {
             if seen.insert(new_robots.clone()) {
                 let mut new_instr = instr.clone();
                 new_instr.push(d);
-                todo.push((new_robots, new_instr));
+                todo.push_back((new_robots, new_instr));
             }
         }
     }

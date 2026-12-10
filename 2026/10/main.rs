@@ -1,9 +1,3 @@
-use std::{
-    cmp::Reverse,
-    collections::{BinaryHeap, HashMap},
-    iter::*,
-};
-
 use aoc::{DIRECTIONS, Grid, Point, point_add};
 
 type ParsedItem = Vec<Vec<char>>;
@@ -63,40 +57,29 @@ fn broadcast(grid: &ParsedItem) -> i64 {
             .max()
             .unwrap()
     };
-    let mut costs = HashMap::from([(robots.clone(), 0)]);
-    let mut todo = BinaryHeap::from([Reverse((score(&robots), 0, robots))]);
-    while let Some(Reverse((_, cost, rs))) = todo.pop() {
-        if cost != costs[&rs] {
-            continue;
-        }
-        if rs == shelters {
-            return cost;
-        }
-        for d in DIRECTIONS {
-            let new_robots = rs
-                .iter()
-                .zip(&rooms)
-                .map(|(p, room)| {
-                    let np = point_add(*p, d);
-                    match room.get_value(np) {
-                        Some(v) if v != '#' => np,
-                        _ => *p,
-                    }
-                })
-                .collect::<Vec<_>>();
-            let new_cost = cost + 1;
-            let best_cost = costs.entry(new_robots.clone()).or_insert(i64::MAX);
-            if new_cost < *best_cost {
-                *best_cost = new_cost;
-                todo.push(Reverse((
-                    score(&new_robots) + new_cost,
-                    new_cost,
-                    new_robots,
-                )));
-            }
-        }
-    }
-    panic!("No broadcast sequence reaches all shelters")
+    let (cost, _) = aoc::astar(
+        robots,
+        |rs| *rs == shelters,
+        |rs| {
+            DIRECTIONS.map(|d| {
+                let new_robots = rs
+                    .iter()
+                    .zip(&rooms)
+                    .map(|(p, room)| {
+                        let np = point_add(*p, d);
+                        match room.get_value(np) {
+                            Some(v) if v != '#' => np,
+                            _ => *p,
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                (new_robots, 1i64)
+            })
+        },
+        |rs| score(rs),
+    )
+    .expect("No broadcast sequence reaches all shelters");
+    cost
 }
 
 fn part2(data: &Parsed) -> i64 {

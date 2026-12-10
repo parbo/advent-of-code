@@ -7,6 +7,7 @@
 //! - [`geometry`]: coordinates, vectors, directions, and distances.
 //! - [`grid`] and [`hexgrid`]: grid storage, iteration, and transformations.
 //! - [`graph`]: graph construction and pathfinding.
+//! - [`search`]: A* and Dijkstra search over arbitrary states.
 //! - [`drawing`] and [`font`]: grid rendering and bitmap fonts.
 //! - [`parsing`] and [`input`]: text parsing, puzzle input, and the puzzle runner.
 //! - [`math`], [`linear`], and [`mod@digits`]: numeric helpers, linear equations, and base conversion.
@@ -36,6 +37,7 @@ pub mod input;
 pub mod linear;
 pub mod math;
 pub mod parsing;
+pub mod search;
 
 pub use asciiset::*;
 pub use bits::*;
@@ -51,3 +53,4 @@ pub use input::*;
 pub use linear::*;
 pub use math::*;
 pub use parsing::*;
+pub use search::*;

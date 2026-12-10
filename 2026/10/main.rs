@@ -1,6 +1,6 @@
-use std::iter::*;
+use std::{collections::HashSet, iter::*};
 
-use aoc::Grid;
+use aoc::{DIRECTIONS, Grid, point_add};
 
 type ParsedItem = Vec<Vec<char>>;
 type Parsed = Vec<ParsedItem>;
@@ -36,17 +36,50 @@ fn part1(data: &Parsed) -> i64 {
 }
 
 fn broadcast(grid: &ParsedItem) -> i64 {
-    0
+    let robots = grid
+        .points()
+        .filter(|p| grid.get_value(*p) == Some('@'))
+        .collect::<Vec<_>>();
+    let mut todo = vec![(robots, vec![])];
+    let mut seen = HashSet::new();
+    while let Some((rs, instr)) = todo.pop() {
+        // dbg!(&rs, &instr);
+        dbg!(instr.len());
+        if rs.iter().all(|p| grid.get_value(*p) == Some('S')) {
+            dbg!(&rs, &instr);
+            return instr.len() as i64;
+        }
+        for d in DIRECTIONS {
+            let new_robots = rs
+                .iter()
+                .map(|p| {
+                    let np = point_add(*p, d);
+                    if grid.get_value(np) == Some('#') {
+                        *p
+                    } else {
+                        np
+                    }
+                })
+                .collect::<Vec<_>>();
+            if !seen.insert(new_robots.clone()) {
+                continue;
+            }
+            let mut new_instr = instr.clone();
+            new_instr.push(d);
+            todo.push((new_robots, new_instr));
+        }
+    }
+    panic!()
 }
 
 fn part2(data: &Parsed) -> i64 {
-    data.iter().map(|g| broadcast(g)).product()
+    data.iter().map(broadcast).product()
 }
 
 fn parse(lines: &[String]) -> Parsed {
     aoc::split_by_empty_line(lines)
         .iter()
-        .map(|x| aoc::parse_grid(x))
+        .map(aoc::parse_grid)
         .collect()
 }
 

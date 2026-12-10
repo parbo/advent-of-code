@@ -21,25 +21,26 @@ fn split_grid(g: &ParsedItem) -> Vec<ParsedItem> {
     gs
 }
 
-fn part1(data: &Parsed) -> i64 {
-    let mut tot = vec![];
-    for g in data {
-        let gs = split_grid(g);
-        let mut sub_tot = 0;
-        for gg in gs {
-            let start = gg.points().find(|p| gg.get_value(*p) == Some('@')).unwrap();
-            let goal = gg.points().find(|p| gg.get_value(*p) == Some('S')).unwrap();
-            let (_cost, path) =
-                aoc::astar_grid(&gg, |_p, v| *v != '#', |_, _, _, _| Some(1), start, goal).unwrap();
-            sub_tot += path.len() - 1;
-        }
-        tot.push(sub_tot);
-    }
-    tot.into_iter().product::<usize>() as i64
+fn solve(gg: &ParsedItem) -> i64 {
+    let start = gg.points().find(|p| gg.get_value(*p) == Some('@')).unwrap();
+    let goal = gg.points().find(|p| gg.get_value(*p) == Some('S')).unwrap();
+    let (_cost, path) =
+        aoc::astar_grid(gg, |_p, v| *v != '#', |_, _, _, _| Some(1), start, goal).unwrap();
+    (path.len() - 1) as i64
 }
 
-fn part2(_: &Parsed) -> i64 {
+fn part1(data: &Parsed) -> i64 {
+    data.iter()
+        .map(|g| split_grid(g).iter().map(solve).sum::<i64>())
+        .product()
+}
+
+fn broadcast(grid: &ParsedItem) -> i64 {
     0
+}
+
+fn part2(data: &Parsed) -> i64 {
+    data.iter().map(|g| broadcast(g)).product()
 }
 
 fn parse(lines: &[String]) -> Parsed {

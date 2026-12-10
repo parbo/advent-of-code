@@ -48,12 +48,24 @@ fn broadcast(grid: &ParsedItem) -> i64 {
             )
         })
         .unzip();
-    // Each broadcast moves every robot at most one step. The largest distance
-    // to its own shelter is therefore a lower bound on broadcasts remaining.
+    let distances = rooms
+        .iter()
+        .zip(&shelters)
+        .map(|(room, &shelter)| room.distance_field(shelter, |_, &c| c != '#'))
+        .collect::<Vec<_>>();
+    assert!(
+        robots
+            .iter()
+            .zip(&distances)
+            .all(|(r, field)| field.contains_key(r)),
+        "A robot cannot reach its shelter"
+    );
+    // Each field accounts for walls. Robots move simultaneously, so the
+    // largest individual distance is a lower bound on broadcasts remaining.
     let score = |rs: &[Point]| {
         rs.iter()
-            .zip(&shelters)
-            .map(|(r, s)| aoc::manhattan(*r, *s))
+            .zip(&distances)
+            .map(|(r, field)| field[r])
             .max()
             .unwrap()
     };
@@ -64,13 +76,10 @@ fn broadcast(grid: &ParsedItem) -> i64 {
             DIRECTIONS.map(|d| {
                 let new_robots = rs
                     .iter()
-                    .zip(&rooms)
-                    .map(|(p, room)| {
+                    .zip(&distances)
+                    .map(|(p, field)| {
                         let np = point_add(*p, d);
-                        match room.get_value(np) {
-                            Some(v) if v != '#' => np,
-                            _ => *p,
-                        }
+                        if field.contains_key(&np) { np } else { *p }
                     })
                     .collect::<Vec<_>>();
                 (new_robots, 1i64)

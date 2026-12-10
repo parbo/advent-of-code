@@ -1,6 +1,6 @@
 use std::{
     cmp::Reverse,
-    collections::{BinaryHeap, HashSet, VecDeque},
+    collections::{BinaryHeap, HashMap},
     iter::*,
 };
 
@@ -40,62 +40,63 @@ fn part1(data: &Parsed) -> i64 {
 }
 
 fn broadcast(grid: &ParsedItem) -> i64 {
-    let robots = grid
-        .points()
-        .filter(|p| grid.get_value(*p) == Some('@'))
-        .collect::<Vec<_>>();
-    let shelters = grid
-        .points()
-        .filter(|p| grid.get_value(*p) == Some('S'))
-        .collect::<Vec<_>>();
+    let rooms = split_grid(grid);
+    let (robots, shelters): (Vec<_>, Vec<_>) = rooms
+        .iter()
+        .map(|room| {
+            (
+                room.points()
+                    .find(|p| room.get_value(*p) == Some('@'))
+                    .unwrap(),
+                room.points()
+                    .find(|p| room.get_value(*p) == Some('S'))
+                    .unwrap(),
+            )
+        })
+        .unzip();
+    // Each broadcast moves every robot at most one step. The largest distance
+    // to its own shelter is therefore a lower bound on broadcasts remaining.
     let score = |rs: &[Point]| {
         rs.iter()
-            .map(|r| {
-                shelters
-                    .iter()
-                    .map(|s| aoc::manhattan(*r, *s))
-                    .min()
-                    .unwrap()
-            })
-            .sum::<i64>()
+            .zip(&shelters)
+            .map(|(r, s)| aoc::manhattan(*r, *s))
+            .max()
+            .unwrap()
     };
-    let mut todo = BinaryHeap::from([Reverse((score(&robots), robots, vec![]))]);
-    let mut seen = HashSet::new();
-    let mut best = i64::MAX;
-    while let Some(Reverse((s, rs, instr))) = todo.pop() {
-        // dbg!(&rs, &instr);
-        // dbg!(instr.len());
-        if rs.iter().all(|p| grid.get_value(*p) == Some('S')) {
-            // dbg!(&rs, &instr);
-            dbg!(instr.len());
-            let ns = instr.len() as i64;
-            if ns < best {
-                best = ns;
-            }
+    let mut costs = HashMap::from([(robots.clone(), 0)]);
+    let mut todo = BinaryHeap::from([Reverse((score(&robots), 0, robots))]);
+    while let Some(Reverse((_, cost, rs))) = todo.pop() {
+        if cost != costs[&rs] {
+            continue;
         }
-        if s > best {
-            break;
+        if rs == shelters {
+            return cost;
         }
         for d in DIRECTIONS {
             let new_robots = rs
                 .iter()
-                .map(|p| {
+                .zip(&rooms)
+                .map(|(p, room)| {
                     let np = point_add(*p, d);
-                    if grid.get_value(np) == Some('#') {
-                        *p
-                    } else {
-                        np
+                    match room.get_value(np) {
+                        Some(v) if v != '#' => np,
+                        _ => *p,
                     }
                 })
                 .collect::<Vec<_>>();
-            if seen.insert(new_robots.clone()) {
-                let mut new_instr = instr.clone();
-                new_instr.push(d);
-                todo.push(Reverse((score(&new_robots), new_robots, new_instr)));
+            let new_cost = cost + 1;
+            let best_cost = costs.entry(new_robots.clone()).or_insert(i64::MAX);
+            if new_cost < *best_cost {
+                *best_cost = new_cost;
+                todo.push(Reverse((
+                    score(&new_robots) + new_cost,
+                    new_cost,
+                    new_robots,
+                )));
             }
         }
     }
-    best
+    panic!("No broadcast sequence reaches all shelters")
 }
 
 fn part2(data: &Parsed) -> i64 {
@@ -130,5 +131,11 @@ mod tests {
     #[test]
     fn test_part2() {
         assert_eq!(part2(&parse(&example())), 21 * 16 * 34);
+    }
+
+    #[test]
+    fn test_broadcast_examples() {
+        let lengths = parse(&example()).iter().map(broadcast).collect::<Vec<_>>();
+        assert_eq!(lengths, [21, 16, 34]);
     }
 }

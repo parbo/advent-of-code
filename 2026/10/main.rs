@@ -1,9 +1,10 @@
 use std::{
-    collections::{HashSet, VecDeque},
+    cmp::Reverse,
+    collections::{BinaryHeap, HashSet, VecDeque},
     iter::*,
 };
 
-use aoc::{DIRECTIONS, Grid, point_add};
+use aoc::{DIRECTIONS, Grid, Point, point_add};
 
 type ParsedItem = Vec<Vec<char>>;
 type Parsed = Vec<ParsedItem>;
@@ -43,15 +44,37 @@ fn broadcast(grid: &ParsedItem) -> i64 {
         .points()
         .filter(|p| grid.get_value(*p) == Some('@'))
         .collect::<Vec<_>>();
-    let mut todo = VecDeque::from([(robots, vec![])]);
+    let shelters = grid
+        .points()
+        .filter(|p| grid.get_value(*p) == Some('S'))
+        .collect::<Vec<_>>();
+    let score = |rs: &[Point]| {
+        rs.iter()
+            .map(|r| {
+                shelters
+                    .iter()
+                    .map(|s| aoc::manhattan(*r, *s))
+                    .min()
+                    .unwrap()
+            })
+            .sum::<i64>()
+    };
+    let mut todo = BinaryHeap::from([Reverse((score(&robots), robots, vec![]))]);
     let mut seen = HashSet::new();
-    while let Some((rs, instr)) = todo.pop_front() {
+    let mut best = i64::MAX;
+    while let Some(Reverse((s, rs, instr))) = todo.pop() {
         // dbg!(&rs, &instr);
         // dbg!(instr.len());
         if rs.iter().all(|p| grid.get_value(*p) == Some('S')) {
             // dbg!(&rs, &instr);
             dbg!(instr.len());
-            return instr.len() as i64;
+            let ns = instr.len() as i64;
+            if ns < best {
+                best = ns;
+            }
+        }
+        if s > best {
+            break;
         }
         for d in DIRECTIONS {
             let new_robots = rs
@@ -68,11 +91,11 @@ fn broadcast(grid: &ParsedItem) -> i64 {
             if seen.insert(new_robots.clone()) {
                 let mut new_instr = instr.clone();
                 new_instr.push(d);
-                todo.push_back((new_robots, new_instr));
+                todo.push(Reverse((score(&new_robots), new_robots, new_instr)));
             }
         }
     }
-    panic!()
+    best
 }
 
 fn part2(data: &Parsed) -> i64 {

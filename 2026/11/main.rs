@@ -1,4 +1,7 @@
-use std::iter::*;
+use std::{
+    collections::{HashMap, HashSet},
+    iter::*,
+};
 
 #[derive(
     parse_display::Display, parse_display::FromStr, Debug, Copy, Clone, PartialEq, Eq, Hash,
@@ -55,6 +58,7 @@ fn solve(data: &Parsed, goal: i64) -> i64 {
                 }
             }
         };
+        // dbg!(acc);
     }
     acc
 }
@@ -64,38 +68,49 @@ fn part1(data: &Parsed) -> i64 {
 }
 
 fn part2(data: &Parsed) -> i64 {
-    let mut values = vec![];
+    let mut values = HashSet::new();
     let mut todo = vec![(2026, data.clone())];
+    let mut seen = HashSet::new();
+    let mut solutions = HashMap::new();
     while let Some((goal, rem)) = todo.pop() {
+        let mut push = |s: (i64, Vec<Instruction>)| {
+            if seen.insert(s.clone()) {
+                todo.push(s);
+            }
+        };
+        // dbg!(goal, rem.len());
         if rem.is_empty() {
-            let s = solve(data, goal);
-            dbg!(goal, s);
-            // if s == 2026 {
-            values.push(goal);
-            // }
+            let s = solutions.entry(goal).or_insert_with(|| solve(data, goal));
+            if *s == 2026 {
+                // dbg!(goal, s);
+                values.insert(goal);
+                if values.len() % 100000 == 0 {
+                    println!("{}", values.len());
+                }
+                // } else {
+                //     dbg!(goal);
+            }
             continue;
         }
         let mut new_rem = rem.clone();
         let i = new_rem.pop().unwrap();
         // dbg!(goal, i);
         match i {
-            Instruction::Plus(x) => todo.push((goal - x, new_rem)),
-            Instruction::Minus(x) => todo.push((x + goal, new_rem)),
+            Instruction::Plus(x) => push((goal - x, new_rem)),
+            Instruction::Minus(x) => push((-(goal - x), new_rem)),
             Instruction::PlusCond(x, c, y) => {
                 let res = goal - x;
                 if cond(c, res, y) {
-                    todo.push((res, new_rem.clone()));
-                } else {
-                    todo.push((goal, new_rem));
+                    push((res, new_rem.clone()));
                 }
+                push((goal, new_rem));
             }
             Instruction::MinusCond(x, c, y) => {
-                let res = x + goal;
+                let res = -(goal - x);
                 if cond(c, res, y) {
-                    todo.push((x + goal, new_rem.clone()));
-                } else {
-                    todo.push((goal, new_rem));
+                    push((res, new_rem.clone()));
                 }
+                push((goal, new_rem));
             }
         }
     }
@@ -129,6 +144,17 @@ mod tests {
 
     #[test]
     fn test_part2() {
-        assert_eq!(part2(&parse(&example())), 40);
+        let data = parse(&example());
+
+        for c in [
+            412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447, 448, 449, 450,
+            455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477, 478, 481, 486, 489, 490, 495,
+            496, 497, 498, 503, 504, 507,
+        ] {
+            assert_eq!(solve(&data, c), 2026);
+            println!();
+        }
+
+        assert_eq!(part2(&data), 40);
     }
 }

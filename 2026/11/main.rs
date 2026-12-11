@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, HashSet},
-    iter::*,
-};
+use std::{collections::HashSet, iter::*};
 
 #[derive(
     parse_display::Display, parse_display::FromStr, Debug, Copy, Clone, PartialEq, Eq, Hash,
@@ -71,7 +68,6 @@ fn part2(data: &Parsed) -> i64 {
     let mut values = HashSet::new();
     let mut todo = vec![(2026, data.clone())];
     let mut seen = HashSet::new();
-    let mut solutions = HashMap::new();
     while let Some((goal, rem)) = todo.pop() {
         let mut push = |s: (i64, Vec<Instruction>)| {
             if seen.insert(s.clone()) {
@@ -80,15 +76,10 @@ fn part2(data: &Parsed) -> i64 {
         };
         // dbg!(goal, rem.len());
         if rem.is_empty() {
-            let s = solutions.entry(goal).or_insert_with(|| solve(data, goal));
-            if *s == 2026 {
-                // dbg!(goal, s);
-                values.insert(goal);
-                if values.len() % 100000 == 0 {
-                    println!("{}", values.len());
-                }
-                // } else {
-                //     dbg!(goal);
+            assert_eq!(solve(data, goal), 2026);
+            values.insert(goal);
+            if values.len() % 100000 == 0 {
+                println!("{} - {}", values.len(), todo.len());
             }
             continue;
         }
@@ -103,14 +94,18 @@ fn part2(data: &Parsed) -> i64 {
                 if cond(c, res, y) {
                     push((res, new_rem.clone()));
                 }
-                push((goal, new_rem));
+                if !cond(c, goal, y) {
+                    push((goal, new_rem));
+                }
             }
             Instruction::MinusCond(x, c, y) => {
                 let res = -(goal - x);
                 if cond(c, res, y) {
                     push((res, new_rem.clone()));
                 }
-                push((goal, new_rem));
+                if !cond(c, goal, y) {
+                    push((goal, new_rem));
+                }
             }
         }
     }

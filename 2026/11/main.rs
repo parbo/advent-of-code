@@ -34,8 +34,8 @@ fn cond(c: Cond, a: i64, b: i64) -> bool {
     }
 }
 
-fn part1(data: &Parsed) -> i64 {
-    let mut acc = 2026;
+fn solve(data: &Parsed, goal: i64) -> i64 {
+    let mut acc = goal;
     for i in data {
         acc = match i {
             Instruction::Plus(x) => acc + *x,
@@ -59,8 +59,47 @@ fn part1(data: &Parsed) -> i64 {
     acc
 }
 
-fn part2(_: &Parsed) -> i64 {
-    0
+fn part1(data: &Parsed) -> i64 {
+    solve(data, 2026)
+}
+
+fn part2(data: &Parsed) -> i64 {
+    let mut values = vec![];
+    let mut todo = vec![(2026, data.clone())];
+    while let Some((goal, rem)) = todo.pop() {
+        if rem.is_empty() {
+            let s = solve(data, goal);
+            dbg!(goal, s);
+            // if s == 2026 {
+            values.push(goal);
+            // }
+            continue;
+        }
+        let mut new_rem = rem.clone();
+        let i = new_rem.pop().unwrap();
+        // dbg!(goal, i);
+        match i {
+            Instruction::Plus(x) => todo.push((goal - x, new_rem)),
+            Instruction::Minus(x) => todo.push((x + goal, new_rem)),
+            Instruction::PlusCond(x, c, y) => {
+                let res = goal - x;
+                if cond(c, res, y) {
+                    todo.push((res, new_rem.clone()));
+                } else {
+                    todo.push((goal, new_rem));
+                }
+            }
+            Instruction::MinusCond(x, c, y) => {
+                let res = x + goal;
+                if cond(c, res, y) {
+                    todo.push((x + goal, new_rem.clone()));
+                } else {
+                    todo.push((goal, new_rem));
+                }
+            }
+        }
+    }
+    values.len() as i64
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -76,21 +115,20 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    // use super::*;
+    use super::*;
 
-    // fn example() -> Vec<String> {
-    //     let s = include_str!("example.txt");
-    //     s.lines().map(|x| x.to_string()).collect()
-    // }
+    fn example() -> Vec<String> {
+        let s = include_str!("example.txt");
+        s.lines().map(|x| x.to_string()).collect()
+    }
 
-    // fn example() -> Vec<String> {
-    // 	   vec![
-    //         "0".into()
-    //     ]
-    // }
+    #[test]
+    fn test_part1() {
+        assert_eq!(part1(&parse(&example())), 3545);
+    }
 
-    // #[test]
-    // fn test_part1() {
-    //     assert_eq!(part1(&parse(&example())), 0);
-    // }
+    #[test]
+    fn test_part2() {
+        assert_eq!(part2(&parse(&example())), 40);
+    }
 }

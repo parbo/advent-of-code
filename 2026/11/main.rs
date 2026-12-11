@@ -1,4 +1,4 @@
-use std::{collections::HashSet, iter::*};
+use std::{collections::HashMap, iter::*};
 
 #[derive(
     parse_display::Display, parse_display::FromStr, Debug, Copy, Clone, PartialEq, Eq, Hash,
@@ -64,52 +64,52 @@ fn part1(data: &Parsed) -> i64 {
     solve(data, 2026)
 }
 
-fn part2(data: &Parsed) -> i64 {
-    let mut values = HashSet::new();
-    let mut todo = vec![(2026, data.len())];
-    let mut seen = HashSet::new();
-    while let Some((goal, rem)) = todo.pop() {
-        let mut push = |s: (i64, usize)| {
-            if seen.insert(s) {
-                todo.push(s);
-            }
-        };
-        // dbg!(goal, rem.len());
-        if rem == 0 {
-            assert_eq!(solve(data, goal), 2026);
-            values.insert(goal);
-            if values.len() % 100000 == 0 {
-                println!("{} - {}", values.len(), todo.len());
-            }
-            continue;
-        }
-        let new_rem = rem - 1;
-        let i = data[new_rem];
-        // dbg!(goal, i);
-        match i {
-            Instruction::Plus(x) => push((goal - x, new_rem)),
-            Instruction::Minus(x) => push((-(goal - x), new_rem)),
-            Instruction::PlusCond(x, c, y) => {
-                let res = goal - x;
-                if cond(c, res, y) {
-                    push((res, new_rem));
-                }
-                if !cond(c, goal, y) {
-                    push((goal, new_rem));
-                }
-            }
-            Instruction::MinusCond(x, c, y) => {
-                let res = -(goal - x);
-                if cond(c, res, y) {
-                    push((res, new_rem));
-                }
-                if !cond(c, goal, y) {
-                    push((goal, new_rem));
-                }
-            }
-        }
+fn solve2(
+    data: &[Instruction],
+    len: usize,
+    goal: i64,
+    memo: &mut HashMap<(usize, i64), i64>,
+) -> i64 {
+    if len == 0 {
+        return 1;
     }
-    values.len() as i64
+    if let Some(v) = memo.get(&(len, goal)) {
+        return *v;
+    }
+    let i = data[len - 1];
+    let n = match i {
+        Instruction::Plus(x) => solve2(data, len - 1, goal - x, memo),
+        Instruction::Minus(x) => solve2(data, len - 1, -(goal - x), memo),
+        Instruction::PlusCond(x, c, y) => {
+            let res = goal - x;
+            let mut num = 0;
+            if cond(c, res, y) {
+                num += solve2(data, len - 1, res, memo);
+            }
+            if !cond(c, goal, y) {
+                num += solve2(data, len - 1, goal, memo);
+            }
+            num
+        }
+        Instruction::MinusCond(x, c, y) => {
+            let res = -(goal - x);
+            let mut num = 0;
+            if cond(c, res, y) {
+                num += solve2(data, len - 1, res, memo);
+            }
+            if !cond(c, goal, y) {
+                num += solve2(data, len - 1, goal, memo);
+            }
+            num
+        }
+    };
+    memo.insert((len, goal), n);
+    n
+}
+
+fn part2(data: &Parsed) -> i64 {
+    let mut memo = HashMap::new();
+    solve2(data, data.len(), 2026, &mut memo)
 }
 
 fn parse(lines: &[String]) -> Parsed {
@@ -147,7 +147,6 @@ mod tests {
             496, 497, 498, 503, 504, 507,
         ] {
             assert_eq!(solve(&data, c), 2026);
-            println!();
         }
 
         assert_eq!(part2(&data), 40);

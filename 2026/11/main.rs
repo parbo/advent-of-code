@@ -66,16 +66,16 @@ fn part1(data: &Parsed) -> i64 {
 
 fn part2(data: &Parsed) -> i64 {
     let mut values = HashSet::new();
-    let mut todo = vec![(2026, data.clone())];
+    let mut todo = vec![(2026, data.len())];
     let mut seen = HashSet::new();
     while let Some((goal, rem)) = todo.pop() {
-        let mut push = |s: (i64, Vec<Instruction>)| {
-            if seen.insert(s.clone()) {
+        let mut push = |s: (i64, usize)| {
+            if seen.insert(s) {
                 todo.push(s);
             }
         };
         // dbg!(goal, rem.len());
-        if rem.is_empty() {
+        if rem == 0 {
             assert_eq!(solve(data, goal), 2026);
             values.insert(goal);
             if values.len() % 100000 == 0 {
@@ -83,8 +83,8 @@ fn part2(data: &Parsed) -> i64 {
             }
             continue;
         }
-        let mut new_rem = rem.clone();
-        let i = new_rem.pop().unwrap();
+        let new_rem = rem - 1;
+        let i = data[new_rem];
         // dbg!(goal, i);
         match i {
             Instruction::Plus(x) => push((goal - x, new_rem)),
@@ -92,7 +92,7 @@ fn part2(data: &Parsed) -> i64 {
             Instruction::PlusCond(x, c, y) => {
                 let res = goal - x;
                 if cond(c, res, y) {
-                    push((res, new_rem.clone()));
+                    push((res, new_rem));
                 }
                 if !cond(c, goal, y) {
                     push((goal, new_rem));
@@ -101,7 +101,7 @@ fn part2(data: &Parsed) -> i64 {
             Instruction::MinusCond(x, c, y) => {
                 let res = -(goal - x);
                 if cond(c, res, y) {
-                    push((res, new_rem.clone()));
+                    push((res, new_rem));
                 }
                 if !cond(c, goal, y) {
                     push((goal, new_rem));
